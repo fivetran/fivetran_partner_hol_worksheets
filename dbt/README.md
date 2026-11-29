@@ -171,6 +171,13 @@ either edition and continue with the matching
 adds governed metrics, publishes them through the attendee's Production environment and
 connects Claude Code on the lab workstation to the dbt remote MCP server.
 
+## Continue with the Agents Schema
+
+After either a workstation or a dbt Platform edition, continue with the matching
+[Agents Schema add-on](agents_schema/README.md) on labs launched with **Agents Schema**. It
+publishes the attendee's dbt metadata and a skill into an `AGENTS` schema in their own
+Snowflake database and asks Claude Code questions it answers from that schema. Snowflake only.
+
 ## Migrate from dbt v1 to v2
 
 The [v2 migration worksheets](v2_migration/README.md) start with deliberately legacy
