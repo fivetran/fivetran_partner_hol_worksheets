@@ -119,6 +119,7 @@ counterpart is included. These add-ons require provisioned Snowflake access.
 
 ## Source of Truth
 
-These worksheets are copies published from Fivetran's internal training content repository,
-which also builds the accompanying slide decks and exams. This repo exists to give partners a
-lightweight, versioned place to access just the lab worksheets.
+This repository is the only source of truth for these lab worksheets: edits are made and
+reviewed here. The accompanying slide decks and exams are maintained separately in Fivetran's
+internal training content repository. This repo gives partners a lightweight, versioned place
+to access just the lab worksheets.
