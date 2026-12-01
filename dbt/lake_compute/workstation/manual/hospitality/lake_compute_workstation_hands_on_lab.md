@@ -109,7 +109,7 @@ We'll begin by setting up a Managed Data Lake destination.
    > wrong means recreating the destination, so check your spelling now.
 
 7. In **S3 Bucket Region**, select the **S3 Region** value from your 1Password link
-   (usually `us-west-2`). It must match the bucket's actual region. Lake Compute runs in
+   (`us-west-2`). It must match the bucket's actual region. Lake Compute runs in
    `us-east-1` and `us-west-2` only.
 8. Leave **Update AWS Glue Catalog** and **Update Databricks Unity Catalog** off.
 9. Turn on **Enable Lake Compute** (Beta). This lets you run dbt projects on the Iceberg data
@@ -632,7 +632,6 @@ your marts back to the same lake, and you read them with DuckDB through the Five
 
 ## References
 
-- [Inspected industry template](https://github.com/dbt-Hands-on-Labs/dbt-hospitality-lab)
 - Lake Compute — `docs.getdbt.com/docs/lake-compute`
 - Managed Data Lake Service — `fivetran.com/docs/managed-data-lake-service`
 - Query Iceberg tables from DuckDB — `fivetran.com/docs/managed-data-lake-service/tutorials`

@@ -132,7 +132,7 @@ We'll begin by setting up a Managed Data Lake destination.
    > wrong means recreating the destination, so check your spelling now.
 
 7. In **S3 Bucket Region**, select the **S3 Region** value from your 1Password link
-   (usually `us-west-2`). It must match the bucket's actual region. Lake Compute runs in
+   (`us-west-2`). It must match the bucket's actual region. Lake Compute runs in
    `us-east-1` and `us-west-2` only.
 8. Leave **Update AWS Glue Catalog** and **Update Databricks Unity Catalog** off. Snowflake
    reads the **Fivetran Catalog** directly.
@@ -500,7 +500,7 @@ models:
 
 ---
 
-## Part 11: Check the connection and stage the data on Snowflake
+## Part 11: Stage the data on Snowflake and check the connection
 
 Run every command from inside `~/lab-dbt`, in a terminal where your token is set (Part 7).
 
@@ -511,7 +511,16 @@ Run every command from inside `~/lab-dbt`, in a terminal where your token is set
    dbtf parse
    ```
 
-2. Test both adapters:
+2. Build the staging models this exercise uses:
+
+   ```bash
+   dbtf build --select stg_utilities__utl_records
+   ```
+
+3. The build must finish successfully. A zero-row build is not evidence of a populated
+   pipeline: if a model is empty, check the Fivetran sync status from Part 3.
+
+4. Test both adapters:
 
    ```bash
    dbtf debug
@@ -525,15 +534,6 @@ Run every command from inside `~/lab-dbt`, in a terminal where your token is set
      through the catalog integration you created in Part 4
 
    The output ends with **All checks passed!**
-
-3. Build the staging models this exercise uses:
-
-   ```bash
-   dbtf build --select stg_utilities__utl_records
-   ```
-
-4. The build must finish successfully. A zero-row build is not evidence of a populated
-   pipeline: if a model is empty, check the Fivetran sync status from Part 3.
 
 **Checkpoint:** `dbtf debug` passes every check, and
 `stg_utilities__utl_records` is an Iceberg table in your Dev database, in the schema
@@ -676,12 +676,12 @@ built, in your Dev database.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | **AWS Read and Write Access** test fails | You opened someone else's destination, or the bucket, prefix or role ARN was mistyped | Check that the destination name matches your **Fivetran Destination** field and the values match your 1Password link, then re-run the test; if it still fails, ask the instructor to confirm your destination was given access to your role |
-| `SHOW ICEBERG TABLES` returns nothing | The namespace in the catalog integration doesn't match your connector's schema | It is the connector name **+ source schema**: `<firstname>_<lastname>_pg_utilities` |
+| `SHOW ICEBERG TABLES` returns nothing | The initial sync hasn't finished, or the statement came from someone else's destination | Check the sync is complete (Part 3) and that you copied the statement from the destination in your **Fivetran Destination** field, wait for one refresh interval, then run it again |
 | `dbt` says the profile is misconfigured or doesn't know `lakecompute` | You ran `dbt` (dbt Core 1.x) | Use `dbtf` |
 | dbt refuses to run Lake Compute | The two settings from Part 7 are missing in this terminal | Run `source ~/.bashrc` and check them again (Part 7, step 1) |
 | Snowflake sign-in fails with a key-pair or private key error | The key file is missing, incomplete or not `600` | Recreate `~/.dbt/snowflake_key.p8` from the whole **Snowflake Private Key**, including the `BEGIN` and `END` lines (Part 7) |
 | `dbtf debug` fails the lakecompute connection test | The token is not set in this terminal, or it was copied incompletely | Run Part 7, step 5 again; generate a new token if needed |
-| `dbtf debug` fails a write test with `Schema ... does not exist` | Nothing has been built in your schema yet | Build the staging models (Part 11, step 3), then run `dbtf debug` again |
+| `dbtf debug` fails a write test with `Schema ... does not exist` | Nothing has been built in your schema yet | Build the staging models (Part 11, step 2), then run `dbtf debug` again |
 | `dbtf debug` fails the Snowflake propagation test | The catalog integration from Part 4 is missing or its secret was regenerated | Recreate it from the current statement in **Catalog integration → Snowflake** |
 | A source table is not found | The landing database is not named after your Dev database, or `source_schema` is wrong | Name it like your Dev database with `_DEV` replaced by `_LANDING` (Part 4), and set `source_schema` to `<firstname>_<lastname>_pg_utilities` |
 | `501: Views are not supported on Lake Compute` | A Lake Compute model, or a model it reads, is a view | Make the staging layer an Iceberg table (Part 10) and the marts tables |
@@ -700,7 +700,6 @@ two tested marts next to the lake. You read every layer from Snowflake.
 
 ## References
 
-- [Inspected industry template](https://github.com/dbt-Hands-on-Labs/dbt-utilities-lab)
 - Lake Compute — `docs.getdbt.com/docs/lake-compute`
 - Managed Data Lake Service — `fivetran.com/docs/managed-data-lake-service`
 - Query Iceberg tables from Snowflake — `fivetran.com/docs/managed-data-lake-service/tutorials`
