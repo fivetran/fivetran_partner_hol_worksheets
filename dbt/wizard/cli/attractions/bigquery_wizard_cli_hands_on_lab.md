@@ -17,7 +17,7 @@ your repository.
 - A Linux workstation, accessed in your browser, with dbt Fusion (`dbtf`), Git and the dbt
   Wizard CLI (`wizard`) pre-installed. Wizard is already configured to use the lab's AI
   model; you don't sign in to it or provide a key.
-- Your own private copy of [dbt-attractions-lab](https://github.com/dbt-Hands-on-Labs/dbt-attractions-lab), a GitHub repository named `lab-dbt-...` that only your
+- Your own private copy of `dbt-attractions-lab`, a GitHub repository named `lab-dbt-...` that only your
   workstation can reach.
 - Credentials belong only in the files this worksheet names under `~/.dbt/`, never in SQL,
   YAML, prompts or Git.
@@ -385,7 +385,6 @@ You can explain the grain, null handling and limits of the business rule.
 
 ## References
 
-- Inspected industry template: [dbt-attractions-lab](https://github.com/dbt-Hands-on-Labs/dbt-attractions-lab)
 - [Use dbt Wizard locally](https://docs.getdbt.com/docs/dbt-ai/wizard-quickstart)
 - [dbt Wizard command reference](https://docs.getdbt.com/docs/dbt-ai/wizard-cli-reference)
 - [dbt Platform edition of this worksheet](../../dbt_platform/attractions/bigquery_wizard_dbt_platform_hands_on_lab.md)

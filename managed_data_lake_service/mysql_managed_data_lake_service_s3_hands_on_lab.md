@@ -45,7 +45,6 @@ catalog-linked database — the recommended, documented path.
 ### Snowflake
 
 - Provided by your instructor via a 1Password link.
-   - When entering these credentials into any setup form, make sure you select **SaaS** as the deployment model.
 
 ### MySQL
 
@@ -114,7 +113,7 @@ We'll begin by setting up a Managed Data Lake destination.
    > the delivery lessons from Module 02.
 
 7. In **S3 Bucket Region**, select the **S3 Region** value from your 1Password link
-   (usually `us-west-2`). It must match the bucket's actual region.
+   (`us-west-2`). It must match the bucket's actual region.
 
 8. Leave the **Update AWS Glue Catalog** option untoggled.
 
@@ -212,14 +211,16 @@ credentials vended by the catalog, so no Snowflake external volume is required.
 
 ### 4.1 Collect the catalog credentials from Fivetran
 
-1. In Fivetran, click the **Destinations** tab and open the destination with your name.
+1. In Fivetran, click the **Destinations** tab and open the destination named in your
+   **Fivetran Destination** field.
 2. Click the **Catalog integration** tab, then the **Snowflake** tab.
 
    > **Use the Snowflake tab, not Base configuration.** Base configuration holds the
    > values for DuckDB, Trino, and Starburst. The Snowflake tab generates a complete
    > `CREATE CATALOG INTEGRATION` statement for you, pre-filled with your values.
 
-3. Copy these five values from the generated SQL:
+3. Copy the whole statement; you'll paste it in section 4.3. It already contains your values
+   for:
    - `CATALOG_URI`
    - `WAREHOUSE` — this is your Fivetran **group ID**, not a Snowflake virtual
      warehouse. It surprises most people the first time.
@@ -320,9 +321,8 @@ Snowflake polls the Fivetran Catalog to detect new snapshots written by Fivetran
 - The default polling interval is **30 seconds**.
 - Valid values for `REFRESH_INTERVAL_SECONDS` range from `30` to `86400`.
 
-You may see an older Fivetran integration guide mention 300 seconds. That is the value
-baked into Fivetran's generated script, not the Snowflake default — don't conflate the
-two in front of a customer.
+The statement Fivetran generates sets `REFRESH_INTERVAL_SECONDS` for you, and its value can
+differ from the Snowflake default. The value in your statement is the one that applies.
 
 > **Delivery note.** This refresh lag is why you should not trigger a downstream
 > transformation job the instant a Fivetran sync completes when reading through a
@@ -382,10 +382,10 @@ That difference is the whole reason the first approach is recommended.
 | **Bucket Region Test** fails | Wrong region selected | Select the **S3 Region** from your 1Password link; recreate the destination if it was already saved, since the region can't be changed |
 | Catalog integration creation fails on auth | Client secret mistyped, or values copied from the wrong tab | Re-copy the whole generated statement from **Catalog integration → Snowflake**, not Base configuration; the secret displays once |
 | Snowflake asks for an external volume you never created | `ACCESS_DELEGATION_MODE = VENDED_CREDENTIALS` omitted from `REST_CONFIG` | Recreate the catalog integration with that parameter — it is what selects the vended-credentials path |
-| `SHOW ICEBERG TABLES` returns nothing | Namespace in `ALLOWED_NAMESPACES` doesn't match | It is the connector name **+ source schema**, e.g. `first_last_mysql_<industry>` (`first_last_mysql_agriculture` by default) — not just the connector name |
-| Tables appear but a query returns no rows | Initial sync hadn't finished when the catalog last refreshed | Wait 30 seconds and re-run; the catalog polls on an interval |
+| `SHOW ICEBERG TABLES` returns nothing | The initial sync hasn't finished, or the statement came from someone else's destination | Check the sync is complete (Part 3) and that you copied the statement from the destination in your **Fivetran Destination** field, wait for one refresh interval, then run it again |
+| Tables appear but a query returns no rows | Initial sync hadn't finished when the catalog last refreshed | Wait for one refresh interval (`REFRESH_INTERVAL_SECONDS` in your statement) and re-run |
 | `WAREHOUSE` parameter rejected | Snowflake warehouse name used instead of the Fivetran group ID | The `WAREHOUSE` field on the catalog integration takes your Fivetran **group ID** |
-| You see other participants' tables | `ALLOWED_NAMESPACES` omitted | Recreate the database with `ALLOWED_NAMESPACES` scoped to your namespace |
+| You see other participants' tables | The statement came from someone else's destination | Recreate the integration and database from the statement on your own destination's **Catalog integration → Snowflake** tab |
 
 ---
 

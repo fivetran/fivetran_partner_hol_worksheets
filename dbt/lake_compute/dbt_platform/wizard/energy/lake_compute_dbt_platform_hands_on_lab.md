@@ -134,7 +134,7 @@ We'll begin by setting up a Managed Data Lake destination.
    > wrong means recreating the destination, so check your spelling now.
 
 7. In **S3 Bucket Region**, select the **S3 Region** value from your 1Password link
-   (usually `us-west-2`). It must match the bucket's actual region. Lake Compute runs in
+   (`us-west-2`). It must match the bucket's actual region. Lake Compute runs in
    `us-east-1` and `us-west-2` only.
 8. Leave **Update AWS Glue Catalog** and **Update Databricks Unity Catalog** off. Snowflake
    reads the **Fivetran Catalog** directly.
@@ -355,31 +355,7 @@ Any variable whose name starts with `DBT_ENV_SECRET_` is masked in logs and in t
 
 ---
 
-## Part 8: Check the connection
-
-1. In Studio, select the **`lab-work`** branch (**Change branch → `lab-work`**) and work on
-   it for the rest of the lab.
-2. In the command bar at the bottom, run:
-
-   ```bash
-   dbt debug
-   ```
-
-3. Open the command's **System logs** and read the checks. All of these must be **OK**:
-   - **snowflake connection test**
-   - **lakecompute connection test**
-   - **MDLS write test** and **MDLS read-back test**: Lake Compute can write to your lake
-   - **Snowflake propagation test**: what Lake Compute writes becomes visible in Snowflake,
-     through the catalog integration you created in Part 4
-
-   The log ends with **All checks passed!** It also shows `Running Fusion version`, confirming
-   dbt v2.
-
-**Checkpoint:** `dbt debug` passes every check on dbt v2.
-
----
-
-## Part 9: Configure the project and stage the data on Snowflake
+## Part 8: Configure the project and stage the data on Snowflake
 
 In this lab, each adapter does what it is best at:
 
@@ -392,11 +368,13 @@ Lake Compute reads and writes Iceberg tables only, so the staging layer it build
 Iceberg, not views. Snowflake writes its Iceberg tables to the lab's storage, which is
 already set up on your Dev and Prod databases.
 
-1. Open `dbt_project.yml`. Under `vars`, set `source_schema` to your connector's schema,
+1. In Studio, select the **`lab-work`** branch (**Change branch → `lab-work`**) and work on
+   it for the rest of the lab.
+2. Open `dbt_project.yml`. Under `vars`, set `source_schema` to your connector's schema,
    `<firstname>_<lastname>_pg_energy`, and add `review_threshold: 70`, which your marts
    will use. Leave `source_database` commented out: the project finds your landing database
    from Part 4 by itself.
-2. Under `models: energy_lab:`, change `staging` to `+materialized: table`, add
+3. Under `models: energy_lab:`, change `staging` to `+materialized: table`, add
    `+table_format: iceberg`, keep `+schema: staging`, and add `marts` with
    `+materialized: table`.
 
@@ -426,17 +404,39 @@ models:
       +materialized: table
 ```
 
-3. Build the staging models this exercise uses:
+4. Build the staging models this exercise uses, in the command bar at the bottom:
 
    ```bash
    dbt build --select stg_energy__commodity_prices
    ```
 
-4. The build must finish successfully. A zero-row build is not evidence of a populated
+5. The build must finish successfully. A zero-row build is not evidence of a populated
    pipeline: if a model is empty, check the Fivetran sync status from Part 3.
 
 **Checkpoint:** `stg_energy__commodity_prices` is an Iceberg table in your Dev database,
 in the schema `dbt_<firstname>_<lastname>_staging`.
+
+---
+
+## Part 9: Check the connection
+
+1. In the Studio command bar at the bottom, run:
+
+   ```bash
+   dbt debug
+   ```
+
+2. Open the command's **System logs** and read the checks. All of these must be **OK**:
+   - **snowflake connection test**
+   - **lakecompute connection test**
+   - **MDLS write test** and **MDLS read-back test**: Lake Compute can write to your lake
+   - **Snowflake propagation test**: what Lake Compute writes becomes visible in Snowflake,
+     through the catalog integration you created in Part 4
+
+   The log ends with **All checks passed!** It also shows `Running Fusion version`, confirming
+   dbt v2.
+
+**Checkpoint:** `dbt debug` passes every check on dbt v2.
 
 ---
 
@@ -500,7 +500,7 @@ change settings, commit or push. Do not request credentials or tokens.
 4. When Wizard asks to create or change files, approve only the four exercise files. Decline
    any other edit, and any command it proposes to run: you run dbt yourself in Part 11.
 5. Open the **Changes** list in **Version control** and check the diff. Only `dbt_project.yml`
-   (your changes from Part 9) and the four new files should appear. Revert anything else.
+   (your changes from Part 8) and the four new files should appear. Revert anything else.
 6. Open **Lineage** and follow the chain from the source through the Snowflake staging
    models to the two Lake Compute marts.
 
@@ -618,14 +618,15 @@ built, in Dev and in Prod.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | **AWS Read and Write Access** test fails | You opened someone else's destination, or the bucket, prefix or role ARN was mistyped | Check that the destination name matches your **Fivetran Destination** field and the values match your 1Password link, then re-run the test; if it still fails, ask the instructor to confirm your destination was given access to your role |
-| `SHOW ICEBERG TABLES` returns nothing | The namespace in the catalog integration doesn't match your connector's schema | It is the connector name **+ source schema**: `<firstname>_<lastname>_pg_energy` |
+| `SHOW ICEBERG TABLES` returns nothing | The initial sync hasn't finished, or the statement came from someone else's destination | Check the sync is complete (Part 3) and that you copied the statement from the destination in your **Fivetran Destination** field, wait for one refresh interval, then run it again |
 | A source table is not found in dbt | The landing database is not named after your Dev database, or `source_schema` is wrong | Name it like your Dev database with `_DEV` replaced by `_LANDING` (Part 4), and set `source_schema` to `<firstname>_<lastname>_pg_energy` |
 | `dbt debug` fails the lakecompute connection test | The token variable is missing or wrong in Development | Set your personal override for `DBT_ENV_SECRET_LAKE_COMPUTE_TOKEN` (Part 7), restart the IDE; generate a new token if needed |
 | The Production job fails to reach Lake Compute | The token has no **Production** value | Set it in the Production column (Part 7) |
+| `dbt debug` fails a write test with `Schema ... does not exist` | Nothing has been built in your schema yet | Build the staging models (Part 8), then run `dbt debug` again |
 | `dbt debug` fails the Snowflake propagation test | The catalog integration from Part 4 is missing or its secret was regenerated | Recreate it from the current statement in **Catalog integration → Snowflake** |
 | Snowflake sign-in fails with a key-pair error | The private key was pasted incompletely, or the credential uses a password | Paste the whole **Snowflake Private Key**, including the `BEGIN` and `END` lines, with **Key pair** selected |
 | dbt ignores `adapter='lakecompute'`, or the log shows a 1.x version | The environment runs a dbt v1 release track | Ask your instructor: Lake Compute needs **v2 Stable** |
-| `501: Views are not supported on Lake Compute` | A Lake Compute model, or a model it reads, is a view | Make the staging layer an Iceberg table (Part 9) and the marts tables |
+| `501: Views are not supported on Lake Compute` | A Lake Compute model, or a model it reads, is a view | Make the staging layer an Iceberg table (Part 8) and the marts tables |
 | Wizard writes a view, Snowflake SQL, or a mart without the Lake Compute adapter | Wizard used another dialect or materialization | Ask it to start each mart with `{{ config(adapter='lakecompute', materialized='table') }}` and use DuckDB SQL, as the prompt says, then review the diff again |
 | `dbt1159` `Deprecated test arguments ... at top-level` when dbt parses the project | A generic test's parameters (`to`, `field`) sit directly under the test name, the dbt 1.x layout | Nest them under `arguments:`, as in `relationships: {arguments: {to: ref('model_name'), field: key_column}}`, then build again |
 | Conversion or comparison errors in a mart | A numeric source column arrived as text | Convert it with `try_cast(... as double)` before using it |
@@ -643,7 +644,6 @@ from Snowflake.
 
 ## References
 
-- [Inspected industry template](https://github.com/dbt-Hands-on-Labs/dbt-energy-lab)
 - Lake Compute — `docs.getdbt.com/docs/lake-compute`
 - Managed Data Lake Service — `fivetran.com/docs/managed-data-lake-service`
 - Query Iceberg tables from Snowflake — `fivetran.com/docs/managed-data-lake-service/tutorials`

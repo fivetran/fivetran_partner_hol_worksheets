@@ -17,7 +17,7 @@ your repository.
 - A Linux workstation, accessed in your browser, with dbt Fusion (`dbtf`), Git and the dbt
   Wizard CLI (`wizard`) pre-installed. Wizard is already configured to use the lab's AI
   model; you don't sign in to it or provide a key.
-- Your own private copy of [dbt-newsapi-lab](https://github.com/dbt-Hands-on-Labs/dbt-newsapi-lab), a GitHub repository named `lab-dbt-...` that only your
+- Your own private copy of `dbt-newsapi-lab`, a GitHub repository named `lab-dbt-...` that only your
   workstation can reach.
 - Credentials belong only in the files this worksheet names under `~/.dbt/`, never in SQL,
   YAML, prompts or Git.
@@ -150,7 +150,7 @@ create now.
 2. Inspect the template's staging SQL and source YAML. This exercise uses `stg_newsapi__top_headlines`, `stg_newsapi__sources`. The source definition reads `source_database` and `source_schema` from project variables. Set both explicitly; do not rely on a destination-specific default.
 3. Update `dbt_project.yml` in your clone: keep the project name `newsapi_lab`, profile and paths, set both source variables, add `review_threshold: 40`, retain the staging view configuration and add marts as views. Replace the placeholders with your actual identifiers. Preserve any additional instructor-provided configuration.
 
-4. Verify the [NewsAPI source contract](https://github.com/dbt-Hands-on-Labs/dbt-newsapi-lab#source-contract). The standard SDK lab has two tables. Keep `newsapi_include_everything: false` unless the AI Plugin lab's `everything` table has synced with the documented columns. AI-generated connectors may use different names; map those in your generated copy's staging models with the instructor before proceeding. Do not enable a missing table. Source IDs and directory matches are allowed to be missing.
+4. Verify the NewsAPI source contract, under **Source contract** in your generated copy's `README.md`. The standard SDK lab has two tables. Keep `newsapi_include_everything: false` unless the AI Plugin lab's `everything` table has synced with the documented columns. AI-generated connectors may use different names; map those in your generated copy's staging models with the instructor before proceeding. Do not enable a missing table. Source IDs and directory matches are allowed to be missing.
 
 Use this complete minimal configuration as a reference for the standard template; preserve extra settings if your instructor has customized the project:
 
@@ -387,7 +387,6 @@ You can explain the grain, null handling and limits of the business rule.
 
 ## References
 
-- Inspected industry template: [dbt-newsapi-lab](https://github.com/dbt-Hands-on-Labs/dbt-newsapi-lab)
 - [Use dbt Wizard locally](https://docs.getdbt.com/docs/dbt-ai/wizard-quickstart)
 - [dbt Wizard command reference](https://docs.getdbt.com/docs/dbt-ai/wizard-cli-reference)
 - [dbt Platform edition of this worksheet](../../dbt_platform/newsapi/snowflake_wizard_dbt_platform_hands_on_lab.md)
