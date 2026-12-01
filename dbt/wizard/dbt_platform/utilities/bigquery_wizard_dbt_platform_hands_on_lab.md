@@ -9,7 +9,7 @@ Build **Meter consumption review** from the synced Utilities data. Configure you
 ## Requirements and instructor preparation
 
 - Complete the source lab and successfully sync `utl_records` into your own destination. Use **Fivetran → Connection → Schema** to confirm names and selected columns.
-- Accept the invitation to the provisioned dbt Platform project, with a Developer seat and Git access to a generated copy of [dbt-utilities-lab](https://github.com/dbt-Hands-on-Labs/dbt-utilities-lab). The instructor provides project-scoped environment/job creation permissions and an approved deployment connection profile.
+- Accept the invitation to the provisioned dbt Platform project, with a Developer seat and Git access to a generated copy of `dbt-utilities-lab`. The instructor provides project-scoped environment/job creation permissions and an approved deployment connection profile.
 - The instructor enables dbt v2 and State for the session and makes dbt Wizard available. If a required feature is unavailable, resolve it with the instructor; do not start a trial or change shared account settings.
 - The connection must read the landing data and create models in your development/deployment targets and their `_staging` schemas/datasets. Credentials belong only in the provisioned credential forms, never in SQL, YAML, prompts or Git.
 - All destination data previews are instructor-led. No BigQuery Studio access is provided or needed. Perform the validation commands below in **dbt Studio**. Local DuckDB previews from the SDK lab remain hands-on.
@@ -219,7 +219,6 @@ You configured a personal dbt Platform target, turned source observations into t
 
 ## References
 
-- [Inspected industry template](https://github.com/dbt-Hands-on-Labs/dbt-utilities-lab/tree/16d8dfe09388a9fec89b16c7cff12f22a42ba9a6)
 - [Reference Platform workflow, Parts 5–7](../../../../transformations/fivetran_dbt_snowflake_hands_on_lab.md#part-5-accessing-dbt-platform)
 - [dbt State](https://docs.getdbt.com/docs/deploy/dbt-state-about)
 - [Deployment environments](https://docs.getdbt.com/docs/deploy/deploy-environments)

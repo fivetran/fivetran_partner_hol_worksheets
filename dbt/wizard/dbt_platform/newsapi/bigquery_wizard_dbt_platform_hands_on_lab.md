@@ -9,7 +9,7 @@ Build **News source coverage** from the synced NewsAPI / Connector SDK data. Con
 ## Requirements and instructor preparation
 
 - Complete the source lab and successfully sync `top_headlines` and `sources` (and optionally `everything`) into your own destination. Use **Fivetran → Connection → Schema** to confirm names and selected columns.
-- Accept the invitation to the provisioned dbt Platform project, with a Developer seat and Git access to a generated copy of [dbt-newsapi-lab](https://github.com/dbt-Hands-on-Labs/dbt-newsapi-lab). The instructor provides project-scoped environment/job creation permissions and an approved deployment connection profile.
+- Accept the invitation to the provisioned dbt Platform project, with a Developer seat and Git access to a generated copy of `dbt-newsapi-lab`. The instructor provides project-scoped environment/job creation permissions and an approved deployment connection profile.
 - The instructor enables dbt v2 and State for the session and makes dbt Wizard available. If a required feature is unavailable, resolve it with the instructor; do not start a trial or change shared account settings.
 - The connection must read the landing data and create models in your development/deployment targets and their `_staging` schemas/datasets. Credentials belong only in the provisioned credential forms, never in SQL, YAML, prompts or Git.
 - All destination data previews are instructor-led. No BigQuery Studio access is provided or needed. Perform the validation commands below in **dbt Studio**. Local DuckDB previews from the SDK lab remain hands-on.
@@ -43,7 +43,7 @@ Build **News source coverage** from the synced NewsAPI / Connector SDK data. Con
 2. Inspect the template's staging SQL and source YAML. This exercise uses `stg_newsapi__top_headlines`, `stg_newsapi__sources`. The source definition reads `source_database` and `source_schema` from project variables. Set both explicitly; do not rely on a destination-specific default.
 3. Update `dbt_project.yml` on your working branch: keep the project name `newsapi_lab`, profile and paths, set both source variables, add `review_threshold: 40`, retain the staging view configuration and add marts as views. Replace the placeholders with your actual identifiers. Preserve any additional instructor-provided configuration.
 
-4. Verify the [NewsAPI source contract](https://github.com/dbt-Hands-on-Labs/dbt-newsapi-lab#source-contract). The standard SDK lab has two tables. Keep `newsapi_include_everything: false` unless the AI Plugin lab's `everything` table has synced with the documented columns. AI-generated connectors may use different names; map those in your generated copy's staging models with the instructor before proceeding. Do not enable a missing table. Source IDs and directory matches are allowed to be missing.
+4. Verify the NewsAPI source contract, under **Source contract** in your generated copy's `README.md`. The standard SDK lab has two tables. Keep `newsapi_include_everything: false` unless the AI Plugin lab's `everything` table has synced with the documented columns. AI-generated connectors may use different names; map those in your generated copy's staging models with the instructor before proceeding. Do not enable a missing table. Source IDs and directory matches are allowed to be missing.
 
 Use this complete minimal configuration as a reference for the standard template; preserve extra settings if your instructor has customized the project:
 
@@ -222,7 +222,6 @@ You configured a personal dbt Platform target, turned source observations into t
 
 ## References
 
-- [NewsAPI template](https://github.com/dbt-Hands-on-Labs/dbt-newsapi-lab/tree/a2a87afa140d44e9b276d00b9c9de9cc0c69ddd4)
 - [Connector SDK source lab](../../../../connector_sdk/connector_sdk_hands_on_lab.md)
 - [Reference Platform workflow, Parts 5–7](../../../../transformations/fivetran_dbt_snowflake_hands_on_lab.md#part-5-accessing-dbt-platform)
 - [dbt State](https://docs.getdbt.com/docs/deploy/dbt-state-about)
