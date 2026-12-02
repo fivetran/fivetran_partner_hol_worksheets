@@ -85,6 +85,44 @@ not part of the CLI editions.
 | Weather | [Worksheet](wizard/cli/weather/snowflake_wizard_cli_hands_on_lab.md) | [Worksheet](wizard/cli/weather/bigquery_wizard_cli_hands_on_lab.md) |
 | NewsAPI / Connector SDK | [Worksheet](wizard/cli/newsapi/snowflake_wizard_cli_hands_on_lab.md) | [Worksheet](wizard/cli/newsapi/bigquery_wizard_cli_hands_on_lab.md) |
 
+## dbt Charts on a workstation
+
+[`charts/`](charts/) has a Snowflake and a BigQuery edition for each industry and NewsAPI:
+**44 worksheets**. Each starts where a marts worksheet ends (for example the Wizard CLI
+edition above): the marts are built in the attendee's development target and `~/lab-dbt` is
+cloned with its key file in place. The attendee runs `dct init` in the project, explores the
+marts with `dct query`, builds an interactive board under `charts/` (headline numbers, a
+breakdown, an input-driven what-if or filter, a distribution and a table, all reading the
+marts through `ref()`), checks it with `dct validate --warehouse`, serves it in Firefox, adds
+one chart themselves, renders a PNG and pushes the board with the project. dbt Charts (`dct`)
+is pre-installed on the workstation and uses the dbt profile and key file; it needs no
+credentials of its own.
+
+| Industry / dataset | Snowflake + dbt Charts | BigQuery + dbt Charts |
+|---|---|---|
+| Agriculture | [Worksheet](charts/agriculture/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/agriculture/bigquery_dbt_charts_hands_on_lab.md) |
+| Attractions | [Worksheet](charts/attractions/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/attractions/bigquery_dbt_charts_hands_on_lab.md) |
+| Construction | [Worksheet](charts/construction/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/construction/bigquery_dbt_charts_hands_on_lab.md) |
+| Consumer Packaged Goods | [Worksheet](charts/consumer_packaged_goods/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/consumer_packaged_goods/bigquery_dbt_charts_hands_on_lab.md) |
+| Customer Service | [Worksheet](charts/customer_service/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/customer_service/bigquery_dbt_charts_hands_on_lab.md) |
+| Energy | [Worksheet](charts/energy/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/energy/bigquery_dbt_charts_hands_on_lab.md) |
+| Financial Services | [Worksheet](charts/financial_services/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/financial_services/bigquery_dbt_charts_hands_on_lab.md) |
+| Healthcare | [Worksheet](charts/healthcare/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/healthcare/bigquery_dbt_charts_hands_on_lab.md) |
+| Higher Education | [Worksheet](charts/higher_education/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/higher_education/bigquery_dbt_charts_hands_on_lab.md) |
+| Hospitality | [Worksheet](charts/hospitality/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/hospitality/bigquery_dbt_charts_hands_on_lab.md) |
+| Insurance | [Worksheet](charts/insurance/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/insurance/bigquery_dbt_charts_hands_on_lab.md) |
+| Manufacturing | [Worksheet](charts/manufacturing/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/manufacturing/bigquery_dbt_charts_hands_on_lab.md) |
+| Media Entertainment | [Worksheet](charts/media_entertainment/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/media_entertainment/bigquery_dbt_charts_hands_on_lab.md) |
+| Pharma | [Worksheet](charts/pharma/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/pharma/bigquery_dbt_charts_hands_on_lab.md) |
+| Retail | [Worksheet](charts/retail/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/retail/bigquery_dbt_charts_hands_on_lab.md) |
+| Sales | [Worksheet](charts/sales/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/sales/bigquery_dbt_charts_hands_on_lab.md) |
+| Supply Chain | [Worksheet](charts/supply_chain/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/supply_chain/bigquery_dbt_charts_hands_on_lab.md) |
+| Telco | [Worksheet](charts/telco/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/telco/bigquery_dbt_charts_hands_on_lab.md) |
+| Transportation | [Worksheet](charts/transportation/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/transportation/bigquery_dbt_charts_hands_on_lab.md) |
+| Utilities | [Worksheet](charts/utilities/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/utilities/bigquery_dbt_charts_hands_on_lab.md) |
+| Weather | [Worksheet](charts/weather/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/weather/bigquery_dbt_charts_hands_on_lab.md) |
+| NewsAPI / Connector SDK | [Worksheet](charts/newsapi/snowflake_dbt_charts_hands_on_lab.md) | [Worksheet](charts/newsapi/bigquery_dbt_charts_hands_on_lab.md) |
+
 ## Lake Compute on a workstation
 
 [`lake_compute/workstation/`](lake_compute/workstation/) has two standalone worksheets per
