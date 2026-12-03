@@ -43,10 +43,11 @@ All of these are in the 1Password link your instructor provided.
    **Guacamole Password**.
 2. Click the **Terminal** icon on the bottom menu.
 
-   > **Tips:** In the workstation terminal, paste with **CTRL + SHIFT + V**. If text copied
-   > in your own browser pastes as nothing, press **CTRL + ALT + SHIFT** to open the
-   > Guacamole clipboard panel, paste the text into its box, close the panel and paste
-   > again in the terminal.
+   > **Tips:** In the workstation terminal, paste with **CTRL + SHIFT + V**. Guacamole's
+   > clipboard can occasionally paste empty or the previous item you copied — if that
+   > happens, press **CTRL + ALT + SHIFT** to open the Guacamole clipboard panel, paste the
+   > text into its box, close the panel and paste again in the terminal. If the browser
+   > session disconnects, click **Reconnect** (your terminal and files stay intact).
 
 3. Confirm the tools are there:
 
@@ -204,7 +205,7 @@ Use these files:
 
 - Build `fct_consumer_packaged_goods_observations` at one row per `cpg_records.record_id`. Use `ref('stg_consumer_packaged_goods__cpg_records')` and select the source key as `observation_id`.
 - Derive `group_key` from `product_category`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
-- Calculate `metric_value` from `stockout_rate` using safe numeric conversion. Convert arithmetic inputs before calculating. Division by zero must produce null. This measures the record-level stockout rate on a 0–1 scale.
+- Calculate `metric_value` from `stockout_rate` using safe numeric conversion. This measures the record-level stockout rate on a 0–1 scale.
 - Preserve `synced_at`. Set `requires_review` to `metric_value >= review_threshold`, initially 0.1. Missing metrics and their flags stay null; never silently turn them into zero or false.
 - Build `mart_consumer_packaged_goods_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
 - Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
@@ -339,7 +340,7 @@ Look at the tables and views dbt built, in Snowflake's own UI.
    `<DEV_DATABASE>` and find two schemas: `<DEV_SCHEMA>_STAGING` with the staging views and
    `<DEV_SCHEMA>` with your marts. Snowflake shows unquoted names in uppercase.
 4. Click your mart and open **Data Preview** to see its rows.
-5. Click **+ Create → SQL Worksheet**. In the worksheet's context selector, choose your
+5. Click **Create → SQL file** (this opens an editor in **Workspaces**). In the file's context selector, choose your
    **Snowflake Role** and **Snowflake Warehouse**, then run:
 
    ```sql

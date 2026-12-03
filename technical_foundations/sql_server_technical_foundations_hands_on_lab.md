@@ -63,8 +63,8 @@ Set up a **Destination** and a **Connection** in Fivetran, sync source data into
 
 ### Access Fivetran (new users)
 
-1. Log in to Fivetran at [https://fivetran.com/login](https://fivetran.com/login).
-2. If you just signed up for the first time, use the email and password you used at sign-up.
+1. Accept your Fivetran invitation email from `notifications@fivetran.com` (**Accept Invite**) and set a password, then log in at [https://fivetran.com/login](https://fivetran.com/login). **Do not sign up for a new account or trial.**
+2. The set-password page appears only the first time you open the invite link — if you open it again and land on the login screen without having set a password, click **Forgot your password?** to set one.
 3. As a new user, you'll go through a short new-user onboarding flow. The exact prompts change from time to time — you can **Skip** the "tell us about yourself" style questions, and where you're asked what software you use, pick any option (for example, **Salesforce**) or click **Skip**. These selections are cosmetic and don't affect the lab.
 4. When prompted to set up your first connection, click through the welcome prompt (for example, **Let's go**) to reach your dashboard.
 5. Close any informational pop-ups (such as pricing or product announcements).
@@ -73,7 +73,7 @@ Set up a **Destination** and a **Connection** in Fivetran, sync source data into
 
 1. If you already have a Fivetran account, use your existing Fivetran credentials to log in.
 2. If you forgot your password, click the **Forgot your password?** link.
-3. Switch to the account you've been added to using the account drop-down menu in the top-left of the dashboard.
+3. If you belong to more than one Fivetran account, switch to the account you've been added to using the account drop-down menu in the top-left of the dashboard. (New users land directly in the lab account with no drop-down.)
 
 ---
 
@@ -120,7 +120,7 @@ Set up a **Destination** and a **Connection** in Fivetran, sync source data into
 14. Fivetran now fetches all tables, schemas, and columns for the database.
 15. The Fivetran database user provided to you via 1Password has access to your lab's industry schema, referred to below as `<industry>`. It is `agriculture` by default; your instructor will tell you if your lab uses a different one (for example `retail`). Make sure the `<industry>` schema and all of its tables are selected, then click **Save & Continue** to proceed.
 16. For handling schema changes, select **Allow all**, then click **Continue** (or **Save**).
-17. Click **Start Initial Sync**. Wait for the initial (historical) sync to finish, then let at least one **incremental** sync complete. At least one incremental sync must complete for this lab.
+17. Click **Start Initial Sync** (if a Fivetran promo popover intercepts your first click, dismiss it and click **Start Initial Sync** again). Wait for the initial (historical) sync to finish, then let at least one **incremental** sync complete. At least one incremental sync must complete for this lab.
 18. The sync will finish in about 1–2 minutes. A successful sync shows the connection status as **Active** with the synced tables and row counts.
 
 > **Checkpoint — sync schedule and sync modes:**

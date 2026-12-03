@@ -69,8 +69,8 @@ This is a **full-stack, end-to-end walkthrough of how modern data teams go from 
 
 ### Access Fivetran (new users)
 
-1. Log in to Fivetran at [https://fivetran.com/login](https://fivetran.com/login).
-2. If you just signed up for the first time, use the email and password you used at sign-up.
+1. Accept your Fivetran invitation email from `notifications@fivetran.com` (**Accept Invite**) and set a password, then log in at [https://fivetran.com/login](https://fivetran.com/login). **Do not sign up for a new account or trial.**
+2. The set-password page appears only the first time you open the invite link — if you open it again and land on the login screen without having set a password, click **Forgot your password?** to set one.
 3. As a new user, you'll go through a short new-user onboarding flow. The exact prompts change from time to time — you can **Skip** the "tell us about yourself" style questions, and where you're asked what software you use, pick any option (for example, **Salesforce**) or click **Skip**. These selections are cosmetic and don't affect the lab.
 4. When prompted to set up your first connection, click through the welcome prompt (for example, **Let's go**) to reach your dashboard.
 5. Close any informational pop-ups (such as pricing or product announcements).
@@ -79,7 +79,7 @@ This is a **full-stack, end-to-end walkthrough of how modern data teams go from 
 
 1. If you already have a Fivetran account, use your existing Fivetran credentials to log in.
 2. If you forgot your password, click the **Forgot your password?** link.
-3. Switch to the account you've been added to using the account drop-down menu in the top-left of the dashboard.
+3. If you belong to more than one Fivetran account, switch to the account you've been added to using the account drop-down menu in the top-left of the dashboard. (New users land directly in the lab account with no drop-down.)
 
 ---
 
@@ -112,22 +112,23 @@ This is a **full-stack, end-to-end walkthrough of how modern data teams go from 
 
 1. Navigate to the **Connections** tab and, in the top-right corner, click **Add connection**.
 2. Search for **PostgreSQL**, hover over the connector tile, and click **Set up**.
-3. Select the destination you created in Part 2 (make sure you don't use someone else's destination), then click **Select**.
-4. The value you enter in the **Destination schema prefix** field becomes the name of your connection. Use the format `<firstname>_<lastname>_postgres`, replacing `<firstname>` and `<lastname>` with your actual first and last names.
-5. For **Destination names**, select **Fivetran naming**
-6. Populate the setup form with the provided PostgreSQL credentials.
-7. Leave **Connection Method** at its default value, **Connect directly**.
-8. For **Update Method**, select **Query-Based**.
-   - *Context:* PostgreSQL's older XMIN and Fivetran Teleport Sync methods have been sunset and replaced by **Query-Based** change data capture. The other available method is **Logical replication** (using the `pgoutput` plugin). Existing Teleport/XMIN connections keep working.
-9. Click **Save & Test**.
-10. When prompted, confirm the TLS certificate by selecting the certificate and clicking **Confirm**.
-11. Wait for the setup tests to complete. When they pass, you'll see all connection tests marked successful.
-12. Click **Continue**.
-13. Fivetran now fetches all tables, schemas, and columns for the database.
-14. The database user provided to you has access to the `retail` schema. Make sure the `retail` schema and all of its tables are selected, then click **Save & Continue** to proceed.
-15. For handling schema changes, select **Allow all**, then click **Continue** (or **Save**).
-16. Click **Start Initial Sync**. Wait for the initial (historical) sync to finish, then let at least one **incremental** sync complete. At least one incremental sync must complete for this lab.
-17. The sync will finish in about 1–2 minutes. A successful sync shows the connection status as **Active** with the synced tables and row counts.
+3. If prompted to choose a destination, select the one you created in Part 2 (make sure you don't use someone else's destination) and click **Select**; if you only have access to one destination, Fivetran preselects it automatically.
+4. Step through the five-step PostgreSQL setup wizard (click **Next** or **Save and continue** on each step):
+   - **Prerequisites:** review and continue.
+   - **Connection name:** select **Fivetran naming** (the default is Source naming). Set **Destination schema prefix** (default `postgres`) to `<firstname>_<lastname>_postgres`, replacing `<firstname>` and `<lastname>` with your actual first and last names.
+   - **Networking:** leave **Connection Method** at **Connect directly**.
+   - **Database access:** enter the provided PostgreSQL credentials. For **Authentication Method**, select **Username and password**.
+   - **Incremental sync:** for **Incremental sync method** (default **Logical Replication**), select **Query-Based**. Leave the **Capture Deletes** toggle on (it is enabled by default and cannot be turned off later).
+     - *Context:* PostgreSQL's older XMIN and Fivetran Teleport Sync methods have been sunset and replaced by **Query-Based** change data capture. Existing Teleport/XMIN connections keep working.
+5. Click **Save & Test**.
+6. When prompted, confirm the TLS certificate by selecting the certificate and clicking **Confirm**.
+7. Wait for the setup tests to complete. When they pass, you'll see all connection tests marked successful.
+8. Click **Continue**.
+9. Fivetran now fetches all tables, schemas, and columns for the database.
+10. The database user provided to you has access to the `retail` schema. Make sure the `retail` schema and all of its tables are selected, then click **Save & Continue** to proceed.
+11. For handling schema changes, select **Allow all**, then click **Continue** (or **Save**).
+12. Click **Start Initial Sync** (if a Fivetran promo popover intercepts your first click, dismiss it and click **Start Initial Sync** again). Wait for the initial (historical) sync to finish, then let at least one **incremental** sync complete. At least one incremental sync must complete for this lab.
+13. The sync will finish in about 1–2 minutes. A successful sync shows the connection status as **Active** with the synced tables and row counts.
 
 > **Checkpoint — sync schedule and sync modes:**
 > - By default, connections sync on a **fixed interval of every 6 hours**. You can change this on the connection's **Settings** tab (options range from 1 minute up to 24 hours; a **Cron** schedule is also available on Enterprise/Business Critical plans).
@@ -137,7 +138,7 @@ This is a **full-stack, end-to-end walkthrough of how modern data teams go from 
 
 ## Part 4: Verify the Data in Snowflake
 1. Access the Snowflake UI login via the URL provided in the 1Password link
-2. Enter the username and password provided via the 1Password link.
+2. Ignore **Sign in using OKTA SSO**. Enter the username and password provided via the 1Password link.
 3. You'll need to configure MFA. We recommend passkey authentication since it takes only a few clicks to set up, but you can select another method if passkeys are unavailable.
 4. Once you're logged in, click **Catalog** in the left navigation bar
 5. Find your schema (e.g., `{firstname}_{lastname}_postgres_retail`)
@@ -172,7 +173,7 @@ This is a **full-stack, end-to-end walkthrough of how modern data teams go from 
       - Change **Schema** to `dbt_<firstname>_<lastname>` where `<firstname>` and `<lastname>` are replaced with your actual first and last names.  
       - Leave **Target name** (`default`) and **Threads** at their default values. **Target name** is a dbt profile label; the **Database** field above controls which Snowflake database receives your models.
       - Click **Save** in the top right
-9. Reload the page. You should now see that the **Server status** says `Connected`.
+9. Reload the page (or open **⋯ → Restart Studio** at the bottom right). You should now see **Server status** change from `Disconnected` (Studio's status bar can occasionally stay on `Disconnected` even when credentials work — if commands run normally in Part 6, you can ignore the badge).
 10. On the left-hand navigation bar, click on **Create branch** and use the naming convention `<firstname>_<lastname>_branch` where `<firstname>` and `<lastname>` are replaced with your actual first and last names.
 11. Click **Create** branch
 
@@ -444,7 +445,7 @@ dbt build --select +mart_retail_inventory_priorities --vars '{"source_database":
 1. On the saved job's page, click **Run now** to launch one manual run ([manual runs](https://docs.getdbt.com/docs/deploy/job-scheduler)). Wait for the final run status; creating an environment or saving a job does not build models.
 2. Open the run details. Confirm the environment is yours and the run's Git commit matches `<DEPLOY_COMMIT>`. Open the build step logs and verify a **2.x runtime**, **dbt State is enabled**, the focused selector and the expected source variables. Investigate failed steps before continuing.
 3. Confirm the built relations target `<DEV_DATABASE>.<DEPLOY_SCHEMA>` for the marts and `<DEV_DATABASE>.<DEPLOY_SCHEMA>_STAGING` for staging. The job's **Target name** is a profile label, not a database selector. Record models/tests executed and reused separately; a successful reused test was not re-executed.
-4. In a Snowsight worksheet using your lab role and warehouse, substitute your identifiers and run this bounded check against the deployment views:
+4. In a Snowsight SQL file (**Create → SQL file** in **Workspaces**) using your lab role and warehouse, substitute your identifiers and run this bounded check against the deployment views:
 
 ```sql
 select

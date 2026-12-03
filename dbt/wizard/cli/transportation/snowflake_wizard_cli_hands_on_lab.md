@@ -43,10 +43,11 @@ All of these are in the 1Password link your instructor provided.
    **Guacamole Password**.
 2. Click the **Terminal** icon on the bottom menu.
 
-   > **Tips:** In the workstation terminal, paste with **CTRL + SHIFT + V**. If text copied
-   > in your own browser pastes as nothing, press **CTRL + ALT + SHIFT** to open the
-   > Guacamole clipboard panel, paste the text into its box, close the panel and paste
-   > again in the terminal.
+   > **Tips:** In the workstation terminal, paste with **CTRL + SHIFT + V**. Guacamole's
+   > clipboard can occasionally paste empty or the previous item you copied — if that
+   > happens, press **CTRL + ALT + SHIFT** to open the Guacamole clipboard panel, paste the
+   > text into its box, close the panel and paste again in the terminal. If the browser
+   > session disconnects, click **Reconnect** (your terminal and files stay intact).
 
 3. Confirm the tools are there:
 
@@ -339,7 +340,7 @@ Look at the tables and views dbt built, in Snowflake's own UI.
    `<DEV_DATABASE>` and find two schemas: `<DEV_SCHEMA>_STAGING` with the staging views and
    `<DEV_SCHEMA>` with your marts. Snowflake shows unquoted names in uppercase.
 4. Click your mart and open **Data Preview** to see its rows.
-5. Click **+ Create → SQL Worksheet**. In the worksheet's context selector, choose your
+5. Click **Create → SQL file** (this opens an editor in **Workspaces**). In the file's context selector, choose your
    **Snowflake Role** and **Snowflake Warehouse**, then run:
 
    ```sql

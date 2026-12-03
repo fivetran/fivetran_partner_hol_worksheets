@@ -46,8 +46,11 @@ You have been provided with a Linux workstation accessible in your web browser. 
 
 **New users**
 
-1. Log in to Fivetran at `https://fivetran.com/login` with the username and password you used
-   when you signed up.
+1. Accept your Fivetran invitation email from `notifications@fivetran.com` (**Accept Invite**)
+   and set a password, then log in at `https://fivetran.com/login`. **Do not sign up for a
+   new account or trial.** (The set-password page appears only the first time you open the
+   invite link — if you open it again and land on the login screen without having set a
+   password, click **Forgot your password?** to set one.)
 2. You'll go through a new-user flow:
    - When prompted to *Tell us about yourself*, click **Skip**.
    - When asked *What software do you currently use*, select **Salesforce** and click
@@ -61,8 +64,9 @@ You have been provided with a Linux workstation accessible in your web browser. 
 
 **Everyone**
 
-2. Using the account drop-down menu at the top, switch to the **`CONNECTOR_SDK_HANDS_ON_LAB`**
-   account you were added to.
+2. If you belong to more than one Fivetran account, use the account drop-down menu in the
+   top left to switch to **`CONNECTOR_SDK_HANDS_ON_LAB`**. (New users land directly in the lab account with no
+   account drop-down.)
 
 ✅ **Checkpoint:** You're logged in and viewing the `CONNECTOR_SDK_HANDS_ON_LAB` account.
 

@@ -95,11 +95,16 @@ participants have the same name, the instructor assigns a unique suffix, such as
 
 ## Part 1: Accessing the provided resources
 
-1. Log in to Fivetran at [the Fivetran login page](https://fivetran.com/login).
-   - If you just signed up for the first time, use the username and password you used
-     for your sign-up.
-   - If you already have a Fivetran account, use those credentials.
-2. Switch to the `MDLS_HANDS_ON_LAB` account via the drop-down menu in the top left.
+1. Accept your Fivetran invitation and log in at [the Fivetran login page](https://fivetran.com/login).
+   - If you are new to Fivetran, open the invitation email from `notifications@fivetran.com`,
+     click **Accept Invite** and set a password. **Do not sign up for a new account or trial.**
+   - The set-password page appears only the first time you open the invite link. If you open
+     it again and land on the login screen without having set a password, click **Forgot your
+     password?** to set one.
+   - If you already have a Fivetran account, sign in with those credentials.
+2. If you belong to more than one Fivetran account, switch to `MDLS_HANDS_ON_LAB` via the
+   drop-down menu in the top left. New users land directly in the lab account (with no
+   account drop-down).
 
 **Checkpoint:** You are signed in to the `MDLS_HANDS_ON_LAB` Fivetran account.
 
@@ -120,7 +125,7 @@ We'll begin by setting up a Managed Data Lake destination.
 
 3. Three Fivetran Managed Data Lake Service options appear. Select the
    **Google Cloud Storage** option by clicking its **Set up** button.
-4. Enter the **Bucket name** provided via the 1Password credentials link.
+4. For **Bucket**, enter the bucket name provided via the 1Password credentials link.
 5. For the **GCS Prefix Path**, enter `<firstname>_<lastname>_mdls`, again replacing the
    placeholders with your name.
 
@@ -169,38 +174,50 @@ registers external Iceberg tables in BigQuery for the instructor demo in Part 4.
 
 Now we'll create a connector to sync data into our managed data lake in GCS.
 
-1. Navigate to the **Connections** tab.
+1. Navigate to the **Connections** tab. (You can ignore the paused
+   `fivetran_metadata_<group>` connection already listed — that is the automatic Fivetran
+   Platform connector.)
 2. Click **Add Connection**.
-3. Search for **PostgreSQL** and click **Set up**.
-4. Select your destination (the one from Part 2).
-   - **Make sure you don't use someone else's destination** — check that the name matches your **Fivetran Destination** field.
-5. Select **Fivetran naming**. The name you provide in the **Destination schema prefix** field becomes the name of
-   your connector. Use `<dataset_prefix><firstname>_<lastname>_pg`, where
-   `<dataset_prefix>` is the **BigQuery Dataset Prefix**, including its trailing underscore.
-   For example, `bqp001_` and `jane_doe` produce `bqp001_jane_doe_pg`. Each participant
-   must use their own name so their tables register in a separate BigQuery dataset.
+3. Search for **PostgreSQL**, hover over it and click **Set up**.
+4. If prompted to choose a destination, select the one from Part 2 (matching your
+   **Fivetran Destination** field); if you only have access to one destination, Fivetran
+   preselects it automatically.
+5. Step through the five-step PostgreSQL setup wizard (click **Next** or **Save and
+   continue** on each step):
+   - **Prerequisites:** review and continue.
+   - **Connection name:** select **Fivetran naming** (the default is Source naming). Set
+     **Destination schema prefix** (default `postgres`) to
+     `<dataset_prefix><firstname>_<lastname>_pg`, where `<dataset_prefix>` is the
+     **BigQuery Dataset Prefix**, including its trailing underscore. For example,
+     `bqp001_` and `jane_doe` produce `bqp001_jane_doe_pg`. Each participant must use
+     their own name so their tables register in a separate BigQuery dataset.
 
-   > Write this value down. You'll need it in Part 4, because Fivetran combines it with
-   > the source schema name to form the catalog namespace and BigQuery dataset:
-   > `<dataset_prefix><firstname>_<lastname>_pg_<industry>`, or
-   > `bqp001_jane_doe_pg_agriculture` in this example.
+     > Write this value down. You'll need it in Part 4, because Fivetran combines it with
+     > the source schema name to form the catalog namespace and BigQuery dataset:
+     > `<dataset_prefix><firstname>_<lastname>_pg_<industry>`, or
+     > `bqp001_jane_doe_pg_agriculture` in this example.
 
-6. Populate the setup form with the provided PostgreSQL credentials.
-7. For **Authentication Method**, select **Connect with username and password**.
-8. For **Connection method**, make sure **Connect directly** is selected.
-9. For **Update Method**, select **Query-Based**.
-   - *Context:* PostgreSQL's older XMIN and Fivetran Teleport Sync methods have been sunset and replaced by **Query-Based** change data capture. The other available method is **Logical replication** (using the `pgoutput` plugin).
-10. Click **Save & Test**.
-11. Confirm the TLS certificate when prompted.
-12. Wait for the setup tests to complete, then click **Continue**.
-13. Fivetran now fetches all tables, schemas, and columns for the provided database.
-14. The Fivetran database user provided to you via 1Password has access to the `<industry>` schema, which
+   - **Networking:** make sure **Connect directly** is selected.
+   - **Database access:** enter the provided PostgreSQL credentials. For **Authentication
+     Method**, select **Username and password**.
+   - **Incremental sync:** for **Incremental sync method** (default **Logical Replication**),
+     select **Query-Based**. Leave the **Capture Deletes** toggle on (it is enabled by
+     default and cannot be turned off later).
+     - *Context:* PostgreSQL's older XMIN and Fivetran Teleport Sync methods have been
+       sunset and replaced by **Query-Based** change data capture.
+6. Click **Save & Test**.
+7. When prompted for the TLS certificate, select the certificate using its radio button,
+   then click **Confirm**.
+8. Wait for the setup tests to complete, then click **Continue**.
+9. Fivetran now fetches all tables, schemas, and columns for the provided database.
+10. The Fivetran database user provided to you via 1Password has access to the `<industry>` schema, which
     includes the `<table_name>` table the instructor will query in Part 4.
-15. Make sure the `<industry>` schema and all of its tables are selected.
-16. Click **Save & Continue**.
-17. For handling schema changes, select **Allow all**.
-18. Click **Start Initial Sync**.
-19. Wait for the sync to complete.
+11. Make sure the `<industry>` schema and all of its tables are selected.
+12. Click **Save & Continue**.
+13. For handling schema changes, select **Allow all**.
+14. Click **Start Initial Sync** (if a Fivetran promo popover intercepts your first click,
+    dismiss it and click **Start Initial Sync** again).
+15. Wait for the sync to complete.
 
 **Checkpoint:** The connection shows a completed initial sync of the `<industry>` schema.
 Fivetran has written each table's data to

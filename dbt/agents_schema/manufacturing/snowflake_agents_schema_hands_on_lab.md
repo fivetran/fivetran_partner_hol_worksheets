@@ -48,9 +48,11 @@ All of these are in the 1Password link your instructor provided.
 2. Click the **Terminal** icon on the bottom menu.
 
    > **Tips:** In the workstation, paste with **CTRL + SHIFT + V** in a terminal and
-   > **CTRL + V** in a VS Code editor. If text copied in your own browser pastes as nothing,
-   > press **CTRL + ALT + SHIFT** to open the Guacamole clipboard panel, paste the text into its
-   > box, close the panel and paste again.
+   > **CTRL + V** in a VS Code editor. Guacamole's clipboard can occasionally paste empty
+   > or the previous item you copied — if that happens, press **CTRL + ALT + SHIFT** to
+   > open the Guacamole clipboard panel, paste the text into its box, close the panel and
+   > paste again. If the browser session disconnects, click **Reconnect** (your terminal and
+   > files stay intact).
 
 3. Confirm the tools are there:
 

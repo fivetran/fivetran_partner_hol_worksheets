@@ -66,8 +66,8 @@ Set up a **Destination** and a **Connection** in Fivetran, sync a structured win
 
 ### Access Fivetran (new users)
 
-1. Log in to Fivetran at [https://fivetran.com/login](https://fivetran.com/login).
-2. If you just signed up for the first time, use the email and password you used at sign-up.
+1. Accept your Fivetran invitation email from `notifications@fivetran.com` (**Accept Invite**) and set a password, then log in at [https://fivetran.com/login](https://fivetran.com/login). **Do not sign up for a new account or trial.**
+2. The set-password page appears only the first time you open the invite link — if you open it again and land on the login screen without having set a password, click **Forgot your password?** to set one.
 3. As a new user, you'll go through a short new-user onboarding flow. The exact prompts change from time to time — you can **Skip** the "tell us about yourself" style questions, and where you're asked what software you use, pick any option (for example, **Salesforce**) or click **Skip**. These selections are cosmetic and don't affect the lab.
 4. When prompted to set up your first connection, click through the welcome prompt (for example, **Let's go**) to reach your dashboard.
 5. Close any informational pop-ups (such as pricing or product announcements).
@@ -76,12 +76,12 @@ Set up a **Destination** and a **Connection** in Fivetran, sync a structured win
 
 1. If you already have a Fivetran account, use your existing Fivetran credentials to log in.
 2. If you forgot your password, click the **Forgot your password?** link.
-3. Switch to the account you've been added to using the account drop-down menu in the top-left of the dashboard.
+3. If you belong to more than one Fivetran account, switch to the account you've been added to using the account drop-down menu in the top-left of the dashboard. (New users land directly in the lab account with no drop-down.)
 
 ### Access Snowflake (Snowsight)
 
 1. In a **new browser tab**, open the Snowflake account URL provided in **Part 0: Credentials**.
-2. Enter the provided username and password and click **Sign in**.
+2. Ignore **Sign in using OKTA SSO**. Enter the provided username and password and click **Sign in**.
 
    > **MFA enrollment:** Snowflake requires multi-factor authentication for password
    > sign-ins. The first time you sign in, Snowflake will prompt you to enroll and
@@ -120,24 +120,24 @@ Set up a **Destination** and a **Connection** in Fivetran, sync a structured win
 
 1. Navigate to the **Connections** tab and, in the top-right corner, click **Add connection**.
 2. Search for **PostgreSQL**, hover over the connector tile, and click **Set up**.
-3. Select the destination you created in Part 2 (make sure you don't use someone else's destination), then click **Select**.
-4. The value you enter in the **Destination schema prefix** field becomes the name of your connection. Use the format `<firstname>_<lastname>_postgres`, replacing `<firstname>` and `<lastname>` with your actual first and last names.
-5. Populate the setup form with the provided PostgreSQL credentials.
-6. For **Authentication Method**, select **Connect with username and password**.
-7. Leave **Connection Method** at its default value, **Connect directly**.
-8. For **Update Method**, select **Query-Based**.
-   - *Context:* PostgreSQL's older XMIN and Fivetran Teleport Sync methods have been sunset and replaced by **Query-Based** change data capture. The other available method is **Logical replication** (using the `pgoutput` plugin). Existing Teleport/XMIN connections keep working.
-9. For destination naming, select **Fivetran naming** (the default, which standardizes schema, table, and column names). The alternative, **Source naming**, preserves original UTF-8 names.
-10. Click **Save & Test**.
-11. When prompted, confirm the TLS certificate by selecting the certificate and clicking **Confirm**.
-12. Wait for the setup tests to complete. When they pass, you'll see all connection tests marked successful.
-13. Click **Continue**.
-14. Fivetran now fetches all tables, schemas, and columns for the database.
-15. The Fivetran user has access to the `agriculture` schema. Make sure the `agriculture` schema and all of its tables are selected, then click **Save & Continue** to proceed.
+3. If prompted to choose a destination, select the one you created in Part 2 (make sure you don't use someone else's destination) and click **Select**; if you only have access to one destination, Fivetran preselects it automatically.
+4. Step through the five-step PostgreSQL setup wizard (click **Next** or **Save and continue** on each step):
+   - **Prerequisites:** review and continue.
+   - **Connection name:** select **Fivetran naming** (the default is Source naming; Fivetran naming standardizes schema, table, and column names). Set **Destination schema prefix** (default `postgres`) to `<firstname>_<lastname>_postgres`, replacing `<firstname>` and `<lastname>` with your actual first and last names.
+   - **Networking:** leave **Connection Method** at **Connect directly**.
+   - **Database access:** enter the provided PostgreSQL credentials. For **Authentication Method**, select **Username and password**.
+   - **Incremental sync:** for **Incremental sync method** (default **Logical Replication**), select **Query-Based**. Leave the **Capture Deletes** toggle on (it is enabled by default and cannot be turned off later).
+     - *Context:* PostgreSQL's older XMIN and Fivetran Teleport Sync methods have been sunset and replaced by **Query-Based** change data capture. Existing Teleport/XMIN connections keep working.
+5. Click **Save & Test**.
+6. When prompted, confirm the TLS certificate by selecting the certificate and clicking **Confirm**.
+7. Wait for the setup tests to complete. When they pass, you'll see all connection tests marked successful.
+8. Click **Continue**.
+9. Fivetran now fetches all tables, schemas, and columns for the database.
+10. The Fivetran user has access to the `agriculture` schema. Make sure the `agriculture` schema and all of its tables are selected, then click **Save & Continue** to proceed.
     - The table you will use for the rest of this lab is `california_wine_country_visits`. Confirm it is included.
-16. For handling schema changes, select **Allow all**, then click **Continue** (or **Save**).
-17. Click **Start Initial Sync**. Wait for the initial (historical) sync to finish.
-18. The sync will finish in about 1–2 minutes. A successful sync shows the connection status as **Active** with the synced tables and row counts.
+11. For handling schema changes, select **Allow all**, then click **Continue** (or **Save**).
+12. Click **Start Initial Sync** (if a Fivetran promo popover intercepts your first click, dismiss it and click **Start Initial Sync** again). Wait for the initial (historical) sync to finish.
+13. The sync will finish in about 1–2 minutes. A successful sync shows the connection status as **Active** with the synced tables and row counts.
 
 > **Checkpoint — sync schedule and sync modes:**
 > - By default, connections sync on a **fixed interval of every 6 hours**. You can change this on the connection's **Settings** tab (options range from 1 minute up to 24 hours; a **Cron** schedule is also available on Enterprise/Business Critical plans). There is no change data capture happening behind the scenes for this lab, so leave it at 6 hours.
@@ -156,10 +156,10 @@ Now that Fivetran has landed the structured dataset into tables in Snowflake, it
 > **Note:** The Cortex functions used in this lab require the `SNOWFLAKE.CORTEX_USER` database role. Your lab user already has it, so no setup is needed.
 
 1. **Review your data in Snowflake.** In the left navigation, select **Catalog** > **Databases**. Expand the database used by your Fivetran destination, then your schema (`<firstname>_<lastname>_postgres_agriculture`), and select the `CALIFORNIA_WINE_COUNTRY_VISITS` table. Click through the **Columns** and **Data Preview** tabs to get familiar with the data. This is the table you will transform into RAG context for the chatbot.
-2. **Create a new SQL worksheet.** Select **Projects** > **Workspaces**, then click the **+ Add new** and choose **SQL File**.
-    - If you wish, you can name your worksheet something unique
-3. **Set the worksheet context.** In the top right of the worksheet, click on **Choose Database** and select the database used by your Fivetran destination and also select the `APPS` schema.
-4. **Paste the transformation SQL.** Copy the SQL below into the worksheet.
+2. **Create a new SQL file.** Select **Projects** > **Workspaces**, then click **+ Add new** and choose **SQL File** (or click **Create → SQL file**).
+    - If you wish, rename your SQL file from its right-click menu so it's easy to find.
+3. **Set the SQL file context.** In the top right of the editor, click **Choose Database** and select the database used by your Fivetran destination and the `APPS` schema.
+4. **Paste the transformation SQL.** Copy the SQL below into the SQL file.
 
     ```sql
     /** Create each winery and vineyard review as a single field vs multiple fields **/
@@ -218,7 +218,7 @@ Streamlit in Snowflake makes creating and sharing data applications easy. You wi
 
 > **Why SQL instead of the + Streamlit App button?** New Streamlit apps created from the Snowsight UI now run on a *container runtime* backed by a shared compute pool, which may not have capacity during the lab. Creating the app with SQL lets you choose the **warehouse runtime**, which runs on the same warehouse you used in Part 4 and needs no compute pool.
 
-1. **Open a SQL worksheet with your Fivetran schema as context.** You can reuse the worksheet from Part 4. If you start a new one, set its context to the schema Fivetran created (where `VINEYARD_DATA_VECTORS` lives), exactly as you did in Part 4, step 3.
+1. **Open a SQL file with your Fivetran schema as context.** You can reuse the SQL file from Part 4. If you start a new one, set its context to the schema Fivetran created (where `VINEYARD_DATA_VECTORS` lives), exactly as you did in Part 4, step 3.
 2. **Create the app on the warehouse runtime.** Paste the SQL below, replace `<your_warehouse>` with the **Snowflake Warehouse** value from your 1Password item, and run both statements.
 
     ```sql

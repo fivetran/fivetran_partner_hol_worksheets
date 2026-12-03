@@ -34,13 +34,13 @@ Allow about 90–120 minutes. Keep credentials in the credential forms, never in
 3. Under **Credentials for project**, click **Edit**. Verify that the **Project ID** is `fivetran-hands-on-lab` and **Service Account JSON** is selected. LabStudios configures the runner service account on the existing BigQuery connection; do not upload your Fivetran destination key. If the project or authentication method differs, ask the instructor to check the provisioned connection.
 4. In **Dataset**, enter the **BigQuery dbt dataset** from your assigned 1Password lab item, such as `dbt_bqp042`. Use your participant-specific dbt dataset, not the Fivetran source dataset or another attendee's dataset. Leave **Target name** and the other settings unchanged.
 5. Click **Test connection**. Wait for setup and connection testing to finish, and confirm that **Complete** is green. Then click **Save** and wait for the green **Saved** confirmation.
-6. Return to **Studio**. Its status may show **Parsing** and **Checking connection** while it starts. Wait until the status is green and **Connected** before continuing. If testing fails or Studio remains disconnected after saving, ask the instructor to troubleshoot the provisioned connection. Attendees do not need BigQuery Studio, Google Cloud Console or IAM access.
+6. Return to **Studio**. Its status may show **Parsing** and **Checking connection** while it starts. Wait until the status is green and **Connected** before continuing. If it stays **Disconnected**, open the **⋯** menu at the bottom right and choose **Restart Studio** (if Studio's status bar still shows **Disconnected** even though commands run normally in Part 4, you can ignore the badge; if testing fails, ask the instructor to troubleshoot the provisioned connection). Attendees do not need BigQuery Studio, Google Cloud Console or IAM access.
 7. Select the **`lab-work`** branch (**Change branch → `lab-work`**) and work on it throughout the exercise. If your instructor gives you a different branch, such as a personal branch `<firstname>_<lastname>_v2_migration`, use that one instead.
 8. Open **dbt version → Personal version override → Set override**, select **v1 Latest**, and save/restart. Do not edit the shared Development environment. Confirm the actual runtime in command logs; UI wording can change.
 
 > **Checkpoint:** Studio connects to your assigned BigQuery target, your working branch (`lab-work` unless your instructor said otherwise) is selected and the runtime is confirmed.
 
-Under **Your profile → Credentials → this project → User development settings**, set your personal **dbt State** override to **Disabled** for the baseline. Save and restart Studio if prompted. Do not change the account-wide setting. Record the engine version from the first command log; a release-track label alone is not an exact version.
+Under **Your profile → Credentials → this project → User development settings**, set your personal **dbt State** override to **Disabled** for the baseline. Save, then open **⋯ → Restart Studio** if prompted. Do not change the account-wide setting. Record the engine version from the first command log; a release-track label alone is not an exact version.
 
 ## Part 2: Configure and inspect the source
 
@@ -255,12 +255,12 @@ dbt build --select stg_agriculture__coffee_prices
 ```
 
 3. Require a successful build in your development target, using the `_staging` schema/dataset suffix. If the source is missing or empty, check the Fivetran sync with your instructor before continuing.
-4. Open **Lineage** for the summary model and trace staging → fact → summary. The summary groups quotes by currency without multiplying or dropping observations.
+4. Open **Lineage** for the summary model and trace staging → fact → summary (if the default `2+...+2` selector stops before the source, enter `+mart_agriculture_review_summary` in the selector box and click **Update Graph**). The summary groups quotes by currency without multiplying or dropping observations.
 5. Continue to Part 4 to build the full project and record your v1 baseline.
 
 ## Part 4: Prove the v1 baseline
 
-1. Inspect the resolved targets before executing:
+1. Open the **Commands** tab in Studio's bottom panel (Studio may open on **dbt Wizard** by default) and inspect the resolved targets before executing:
 
 ```bash
 dbt ls --select +mart_agriculture_review_summary --resource-type model --output json --output-keys name database schema alias

@@ -24,9 +24,11 @@ Turn your **loan amount review** marts into an interactive board: headline numbe
 1. Open the **Gateway URL** from your 1Password link, sign in with your **Guacamole Username** and
    **Guacamole Password**, and click the **Terminal** icon on the bottom menu.
 
-   > **Tip:** In the workstation terminal, paste with **CTRL + SHIFT + V**. If text copied in your own
-   > browser pastes as nothing, press **CTRL + ALT + SHIFT** to open the Guacamole clipboard panel, paste
-   > the text into its box, close the panel and paste again in the terminal.
+   > **Tips:** In the workstation terminal, paste with **CTRL + SHIFT + V**. Guacamole's clipboard
+   > can occasionally paste empty or the previous item you copied — if that happens, press
+   > **CTRL + ALT + SHIFT** to open the Guacamole clipboard panel, paste the text into its box, close
+   > the panel and paste again in the terminal. If the browser session disconnects, click **Reconnect**
+   > (your terminal and files stay intact).
 
 2. Go to your project and check the tool:
 

@@ -21,7 +21,7 @@ Build **Student engagement review** from the synced Higher Education data. Confi
 3. Under **Credentials for project**, click **Edit**. Verify that the **Project ID** is `fivetran-hands-on-lab` and **Service Account JSON** is selected. LabStudios configures the runner service account on the existing BigQuery connection; do not upload your Fivetran destination key. If the project or authentication method differs, ask the instructor to check the provisioned connection.
 4. In **Dataset**, enter the **BigQuery dbt dataset** from your assigned 1Password lab item, such as `dbt_bqp042`. Use your participant-specific dbt dataset, not the Fivetran source dataset or another attendee's dataset. Leave **Target name** and the other settings unchanged.
 5. Click **Test connection**. Wait for setup and connection testing to finish, and confirm that **Complete** is green. Then click **Save** and wait for the green **Saved** confirmation.
-6. Return to **Studio**. Its status may show **Parsing** and **Checking connection** while it starts. Wait until the status is green and **Connected** before continuing. If testing fails or Studio remains disconnected after saving, ask the instructor to troubleshoot the provisioned connection. Attendees do not need BigQuery Studio, Google Cloud Console or IAM access.
+6. Return to **Studio**. Its status may show **Parsing** and **Checking connection** while it starts. Wait until the status is green and **Connected** before continuing. If it stays **Disconnected**, open the **⋯** menu at the bottom right and choose **Restart Studio** (if Studio's status bar still shows **Disconnected** even though commands run normally in Part 4, you can ignore the badge; if testing fails, ask the instructor to troubleshoot the provisioned connection). Attendees do not need BigQuery Studio, Google Cloud Console or IAM access.
 7. Select the **`lab-work`** branch (**Change branch → `lab-work`**) and work on it throughout the exercise. If your instructor gives you a different branch, such as a personal branch `<firstname>_<lastname>_dbt_addon`, use that one instead.
 8. Open **dbt version → Personal version override**, select the instructor-approved **v2 Stable** runtime, and save/restart. Do not edit the shared Development environment. Confirm the actual runtime in command logs; UI wording can change.
 
@@ -93,7 +93,7 @@ Use these files:
 
 - Build `fct_higher_education_observations` at one row per `hed_records.record_id`. Use `ref('stg_higher_education__hed_records')` and select the source key as `observation_id`.
 - Derive `group_key` from `major_code`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
-- Calculate `metric_value` from `engagement_score` using safe numeric conversion. Convert arithmetic inputs before calculating. Division by zero must produce null. This measures the record-level engagement score.
+- Calculate `metric_value` from `engagement_score` using safe numeric conversion. This measures the record-level engagement score.
 - Preserve `synced_at`. Set `requires_review` to `metric_value < review_threshold`, initially 40. Missing metrics and their flags stay null; never silently turn them into zero or false.
 - Build `mart_higher_education_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
 - Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
@@ -122,13 +122,13 @@ change settings, commit or push. Do not request credentials or warehouse-console
 
 3. Review the proposed joins, grain, expressions, tests and file paths. Ask Wizard to correct discrepancies before approving edits.
 4. Approve only the four exercise files. Inspect the diff and confirm the earlier project-variable changes are still yours. Keep unrelated files unchanged.
-5. Inspect **Lineage** for both marts. Explain the dependencies before running commands.
+5. Inspect **Lineage** for both marts (if the default `2+...+2` selector stops before the source, enter `+mart_higher_education_review_summary` in the selector box and click **Update Graph**). Explain the dependencies before running commands.
 
 > **BigQuery syntax:** A reconciliation SELECT that uses `WHERE` must include a `FROM` clause. For a scalar comparison with no input relation, use `from (select 1) as singleton` before `where`. Keep existing model-backed `FROM` clauses.
 
 ## Part 4: Build and validate
 
-1. Inspect the resolved targets before executing:
+1. Open the **Commands** tab in Studio's bottom panel (Studio may open on **dbt Wizard** by default) and inspect the resolved targets before executing:
 
 ```bash
 dbt ls --select +mart_higher_education_review_summary --resource-type model --output json --output-keys name database schema alias
@@ -164,7 +164,7 @@ These are aggregate validation results through the dbt connection, not a request
 
 ## Part 5: Compare dbt State decisions
 
-1. Under **Your profile → Credentials → this project → User development settings**, enable **dbt State**, save and restart Studio. Preserve your target and credentials.
+1. Under **Your profile → Credentials → this project → User development settings**, enable **dbt State**, save, then open **⋯ → Restart Studio**. Preserve your target and credentials.
 2. Run the exact build command from Part 4. Read the execution logs to confirm the runtime and that State is enabled. Record models built/reused and tests executed/reused separately.
 3. Without changing code, variables or source data, run the same command again. Compare State's decisions; elapsed time alone is not proof of reuse.
 4. Temporarily change `review_threshold` in your project from `40` to `60`. This changes the illustrative review rule without updating source data.
