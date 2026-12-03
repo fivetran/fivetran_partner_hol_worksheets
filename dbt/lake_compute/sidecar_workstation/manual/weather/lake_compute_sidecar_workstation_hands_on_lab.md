@@ -84,18 +84,34 @@ All of these are provided by your instructor via a 1Password link.
   was launched. It starts with `lbs_mdls_`. You open it in Part 2, and it is the only
   destination you set up in this lab.
 
+### Your three secrets
+
+Three secrets pass through your clipboard in Parts 4 to 7. Each is used in one place:
+
+| Secret | Where it comes from | Where it goes |
+|---|---|---|
+| Catalog client secret | Fivetran **Catalog integration → Snowflake** SQL (Part 4) | Your Snowflake `CREATE CATALOG INTEGRATION` statement (Part 4) |
+| Lake Compute token | Fivetran **Compute → Compute Token** (Part 5) | `LAKE_COMPUTE_TOKEN` in your workstation terminal (Part 7) |
+| Snowflake Private Key | Your 1Password link | `~/.dbt/snowflake_key.p8` on your workstation (Part 7) |
+
 ---
 
 ## Part 1: Accessing the provided resources
 
-1. Log in to Fivetran at `https://fivetran.com/login`.
-   - If you just signed up for the first time, use the username and password you used
-     for your sign-up.
-   - If you already have a Fivetran account, use those credentials.
-2. Switch to the `MDLS_HANDS_ON_LAB` account via the drop-down menu in the top left.
+1. Accept your Fivetran invitation and log in at `https://fivetran.com/login`.
+   - If you are new to Fivetran, open the invitation email from `notifications@fivetran.com`,
+     click **Accept Invite** and set a password. **Do not sign up for a new account or trial.**
+   - The set-password page appears only the first time you open the invite link. If you open
+     it again and land on the login screen without having set a password, click **Forgot your
+     password?** to set one.
+   - If you already have a Fivetran account, sign in with those credentials.
+2. If you belong to more than one Fivetran account, switch to `MDLS_HANDS_ON_LAB` via the
+   drop-down menu in the top left. New users land directly in the lab account (with no
+   account drop-down).
 3. Log in to Snowflake.
    - Open the **Snowflake Hostname** from your 1Password link.
-   - Enter your **Snowflake User** and **Snowflake Password** and click **Sign in**.
+   - Ignore **Sign in using OKTA SSO**. Enter your **Snowflake User** and
+     **Snowflake Password** and click **Sign in**.
 
    > **MFA enrollment:** Snowflake requires multi-factor authentication for password
    > sign-ins. The first time you sign in, Snowflake will prompt you to enroll and
@@ -121,7 +137,7 @@ We'll begin by setting up a Managed Data Lake destination.
 
 3. Three Fivetran Managed Data Lake Service options appear. Select the
    **S3 Data Lake** option by clicking its **Set up** button.
-4. For **Bucket name**, enter the **S3 Bucket** value from your 1Password link.
+4. For **Bucket**, enter the **S3 Bucket** value from your 1Password link.
 5. For **Fivetran Role ARN**, enter the **S3 Role ARN** value from your 1Password link.
 6. For **S3 Prefix Path**, enter the **S3 Prefix Path** value from your 1Password link.
    Use it exactly as given: your role can only write under this prefix, so any other value
@@ -131,12 +147,13 @@ We'll begin by setting up a Managed Data Lake destination.
    > destination is created. The same is true of the bucket and the region. Getting it
    > wrong means recreating the destination, so check your spelling now.
 
-7. In **S3 Bucket Region**, select the **S3 Region** value from your 1Password link
-   (`us-west-2`). It must match the bucket's actual region. Lake Compute runs in
-   `us-east-1` and `us-west-2` only.
+7. There is no **S3 Bucket Region** field to set — Fivetran detects the bucket's region
+   (`us-west-2`, your **S3 Region** value) automatically during **Save & Test**. Leave
+   **AWS Region** under Fivetran processing cloud provider at its default. (Lake Compute
+   runs in `us-east-1` and `us-west-2` only.)
 8. Leave **Update AWS Glue Catalog** and **Update Databricks Unity Catalog** off. Snowflake
    reads the **Fivetran Catalog** directly.
-9. Turn on **Enable Lake Compute** (Beta). This lets dbt run models on the Iceberg data in
+9. Turn on **Enable Lake Compute** (Public Preview). This lets dbt run models on the Iceberg data in
    this lake and write them back to it. You'll create your token in Part 5.
 10. Leave **Write Delta Format** off and the remaining options at their defaults.
 11. Click **Save & Test**.
@@ -145,9 +162,10 @@ We'll begin by setting up a Managed Data Lake destination.
    > the bucket, role ARN and prefix match your 1Password link, then confirm with your
    > instructor that your destination was given access to your role.
 
-12. Let the setup tests run. For S3 these are **Input Validation**, **AWS Read and
-    Write Access**, **Fivetran Catalog Access**, **Bucket Region Test** and optionally
-    **S3 Private Link Test**.
+12. Let the setup tests run. For S3 these are **Input fields validation test**,
+    **Storage region test**, **AWS Read and write access test**,
+    **Fivetran Catalog Access Test**, **Bucket Region Test**, and **S3 Private Link Test**
+    (skipped).
 13. Once the tests complete successfully, click **View Destination**.
 
 **Checkpoint:** All setup tests show green, and your destination appears in the
@@ -161,31 +179,42 @@ and Lake Compute both use it.
 
 Now we'll create a connector to sync the Weather data into your managed data lake in S3.
 
-1. Navigate to the **Connections** tab.
+1. Navigate to the **Connections** tab. (You can ignore the paused
+   `fivetran_metadata_<group>` connection already listed — that is the automatic Fivetran
+   Platform connector.)
 2. Click **Add Connection**.
-3. Search for **PostgreSQL** and click **Set up**.
-4. Select your destination (the one from Part 2).
-   - **Make sure you don't use someone else's destination** — check that the name matches your **Fivetran Destination** field.
-5. Select **Fivetran naming**. The name you provide in the **Destination schema prefix** field becomes the name of
-   your connector. Use the format `<firstname>_<lastname>_pg`.
+3. Search for **PostgreSQL**, hover over it and click **Set up**.
+4. If prompted to choose a destination, select the one from Part 2 (matching your
+   **Fivetran Destination** field); if you only have access to one destination, Fivetran
+   preselects it automatically.
+5. Step through the five-step PostgreSQL setup wizard (click **Next** or **Save and
+   continue** on each step):
+   - **Prerequisites:** review and continue.
+   - **Connection name:** select **Fivetran naming** (the default is Source naming). Set
+     **Destination schema prefix** (default `postgres`) to `<firstname>_<lastname>_pg`.
 
-   > Write this value down. Fivetran combines it with the source schema name to form the
-   > schema your dbt project reads: `<firstname>_<lastname>_pg_weather`.
+     > Write this value down. Fivetran combines it with the source schema name to form the
+     > schema your dbt project reads: `<firstname>_<lastname>_pg_weather`.
 
-6. Populate the setup form with the provided PostgreSQL credentials.
-7. For **Authentication Method**, select **Connect with username and password**.
-8. For **Connection method**, make sure **Connect directly** is selected.
-9. For **Update Method**, select **Query-Based**.
-   - *Context:* PostgreSQL's older XMIN and Fivetran Teleport Sync methods have been sunset and replaced by **Query-Based** change data capture. The other available method is **Logical replication** (using the `pgoutput` plugin).
-10. Click **Save & Test**.
-11. Confirm the TLS certificate when prompted.
-12. Wait for the setup tests to complete, then click **Continue**.
-13. Fivetran now fetches all tables, schemas, and columns for the provided database.
-14. Make sure the `weather` schema and all of its tables are selected.
-15. Click **Save & Continue**.
-16. For handling schema changes, select **Allow all**.
-17. Click **Start Initial Sync**.
-18. Wait for the sync to complete.
+   - **Networking:** make sure **Connect directly** is selected.
+   - **Database access:** enter the PostgreSQL credentials from your 1Password link. For
+     **Authentication Method**, select **Username and password**.
+   - **Incremental sync:** for **Incremental sync method** (default **Logical Replication**),
+     select **Query-Based**. Leave the **Capture Deletes** toggle on (it is enabled by
+     default and cannot be turned off later).
+     - *Context:* PostgreSQL's older XMIN and Fivetran Teleport Sync methods have been
+       sunset and replaced by **Query-Based** change data capture.
+6. Click **Save & Test**.
+7. When prompted for the TLS certificate, select the certificate using its radio button,
+   then click **Confirm**.
+8. Wait for the setup tests to complete, then click **Continue**.
+9. Fivetran now fetches all tables, schemas, and columns for the provided database.
+10. Make sure the `weather` schema and all of its tables are selected.
+11. Click **Save & Continue**.
+12. For handling schema changes, select **Allow all**.
+13. Click **Start Initial Sync** (if a Fivetran promo popover intercepts your first click,
+    dismiss it and click **Start Initial Sync** again).
+14. Wait for the sync to complete.
 
 **Checkpoint:** The connection shows a completed initial sync of the `weather` schema.
 Fivetran has written each table to
@@ -206,13 +235,17 @@ Compute uses the same catalog integration to make the marts it builds visible in
 2. Click the **Catalog integration** tab, then the **Snowflake** tab. Fivetran generates a
    complete `CREATE CATALOG INTEGRATION` statement with your values filled in.
 
-   > **The client secret is displayed once.** Copy the whole statement now. Regenerating
-   > the secret immediately breaks any catalog integration that uses the old one.
+   > **The client secret is displayed once.** Copy the whole statement right away. On a
+   > later visit, `OAUTH_CLIENT_SECRET` displays as `'********'` and running it fails with
+   > `unauthorized_client`. If you see asterisks, click **Regenerate client secret** and
+   > copy the new statement (regenerating immediately breaks any catalog integration that
+   > uses the old secret).
 
 ### 4.2 Create the catalog integration and your landing database
 
-1. In Snowflake, click **Create → SQL Worksheet** and name it `<firstname>_<lastname>_lake_compute`.
-2. Paste the statement from Fivetran. In it:
+1. In Snowflake, click **Create → SQL file** (this opens an editor in **Workspaces**).
+   Rename the file to `<firstname>_<lastname>_lake_compute` from its right-click menu.
+2. Paste the statement from Fivetran and make **both** edits below before running it:
    - Replace `{fivetran_delivered_schema_name}` with your connector's schema,
      `<firstname>_<lastname>_pg_weather`.
    - Rename the database in the `CREATE DATABASE` statement to your **landing database**:
@@ -223,7 +256,17 @@ Compute uses the same catalog integration to make the marts it builds visible in
    > its target with `_DEV` swapped for `_LANDING`. Your workstation's profile targets your
    > Dev database, so with that name the project finds your sources without any change.
 
-   The statement looks like this. **Do not paste this example; it will not work.**
+   > **Make both edits before running.** Running the unedited statement creates a default
+   > database named `CATALOG_DB_<group>`. If you ran it before editing, run
+   > `DROP DATABASE CATALOG_DB_<group>;`, apply both edits, and run the statements again.
+   >
+   > **Do not click Fix on errors.** If Snowflake's error panel offers a **Fix** button
+   > (the AI assistant), don't use it or accept AI suggestions on this statement — it can
+   > rewrite the SQL and alter your client secret.
+
+   The statement looks like this (Fivetran's generated SQL includes comments and sets
+   `REFRESH_INTERVAL_SECONDS = 1800`; leave that value as generated — tables still appear
+   within about a minute). **Do not paste this example; it will not work.**
 
    ```sql
    CREATE OR REPLACE CATALOG INTEGRATION fivetran_catalog_mystify_velvet
@@ -243,7 +286,7 @@ Compute uses the same catalog integration to make the marts it builds visible in
        OAUTH_ALLOWED_SCOPES = ('PRINCIPAL_ROLE:ALL')
      )
      ENABLED = TRUE,
-     REFRESH_INTERVAL_SECONDS = 30;
+     REFRESH_INTERVAL_SECONDS = 1800;
 
    CREATE DATABASE LAB_DB_ACME_AB12CD34_JDOE_LANDING
      LINKED_CATALOG = (
@@ -257,6 +300,10 @@ Compute uses the same catalog integration to make the marts it builds visible in
    ```sql
    SHOW ICEBERG TABLES IN DATABASE <your landing database>;
    ```
+
+5. Once your tables are listed, delete the `CREATE CATALOG INTEGRATION` statement from
+   your SQL file (or replace the `OAUTH_CLIENT_SECRET` value with a placeholder) so the
+   client secret is not left saved in clear text in **Workspaces**.
 
 **Checkpoint:** Your Weather tables, including `daily`, are listed. Keep the
 catalog integration: Lake Compute needs it in Part 11.
@@ -276,10 +323,12 @@ as Iceberg tables. dbt authenticates to it with a compute token that belongs to 
    - **Token name:** `<firstname>_<lastname>_workstation`
    - Keep **User-scoped token** selected. It is tied to your user and stops working if your
      access to this destination is removed, for example when the lab is cleaned up.
-   - **Expiration:** the default is **Does not expire**. Change it to an option that ends
-     no later than the lab's end date.
-5. Click **Generate**, then copy the token right away and keep it somewhere private until
-   Part 7. Don't paste it into a file in your repository, a chat or a shared document.
+   - **Expiration:** the default is **Does not expire**. Change it to **30 days** (the
+     shortest available option).
+5. Click **Generate**, then copy the token right away. You'll paste it into your
+   workstation terminal as `LAKE_COMPUTE_TOKEN` in Part 7 (after copying your Snowflake
+   private key first), so store it temporarily in a password manager entry or private note
+   until then. Don't paste it into a file in your repository, a chat or a shared document.
 
 **Checkpoint:** Your token appears in the **Compute Token** list, and you have copied it.
 
@@ -291,10 +340,13 @@ as Iceberg tables. dbt authenticates to it with a compute token that belongs to 
    **Guacamole Username** and **Guacamole Password**.
 2. Once you have logged in, click the **Terminal** icon on the bottom menu.
 
-   > **Tips:** In the workstation terminal, paste with **CTRL + SHIFT + V**. If text copied
-   > in your own browser pastes as nothing, press **CTRL + ALT + SHIFT** to open the
-   > Guacamole clipboard panel, paste the text into its box, close the panel and paste
-   > again in the terminal.
+   > **Tips:**
+   > - In the workstation terminal, paste with **CTRL + SHIFT + V**. The gateway clipboard
+   >   can sometimes paste empty **or the previous item you copied**. Press
+   >   **CTRL + ALT + SHIFT** to open the Guacamole clipboard panel, verify or paste the
+   >   exact text into its box, close the panel and paste again in the terminal.
+   > - If the browser gateway shows **You have been disconnected**, click **Reconnect** —
+   >   your desktop, open terminal and environment variables are still there.
 
 3. Confirm dbt Fusion is there:
 
@@ -334,23 +386,26 @@ you add both yourself.
    nano ~/.dbt/snowflake_key.p8
    ```
 
-3. Paste the **Snowflake Private Key** from your 1Password link in full, including the
-   `-----BEGIN PRIVATE KEY-----` and `-----END PRIVATE KEY-----` lines. Save with
+3. Copy the **Snowflake Private Key** from your 1Password link immediately before pasting
+   (and verify it in the Guacamole clipboard panel if unsure). Paste it in full, including
+   the `-----BEGIN PRIVATE KEY-----` and `-----END PRIVATE KEY-----` lines. Save with
    **CTRL + O** and **Enter**, then leave with **CTRL + X**.
-4. Check the file without printing the key:
+4. Check the file without printing its contents:
 
    ```bash
    stat -c '%a' ~/.dbt/snowflake_key.p8
-   head -n 1 ~/.dbt/snowflake_key.p8
+   grep -c 'BEGIN PRIVATE KEY' ~/.dbt/snowflake_key.p8
+   wc -l ~/.dbt/snowflake_key.p8
    ```
 
-   The first line must print `600`, the second `-----BEGIN PRIVATE KEY-----`.
+   Expect `600`, `1` (the `BEGIN` header is present) and roughly 28 lines. If the second
+   line prints `0`, the wrong clipboard content was pasted — repeat steps 2 and 3.
 
 5. Set your Lake Compute token for this terminal. The command prompts for it and doesn't
    echo it or save it in your shell history. Paste the token from Part 5 and press **Enter**:
 
    ```bash
-   read -rsp "Lake Compute token: " LAKE_COMPUTE_TOKEN && export LAKE_COMPUTE_TOKEN && echo
+   read -rsp "Lake Compute token: " LAKE_COMPUTE_TOKEN && export LAKE_COMPUTE_TOKEN; read -rs -t 1 -d '' _ || true; echo
    ```
 
 6. Check it is set, without printing it:
@@ -437,11 +492,14 @@ default:
   the same database and schema as Snowflake.
 - `fivetran_credential` reads your token from the environment variable you set in Part 7.
   The token itself is never written to this file.
+- Your file also includes header comments and may include a second output named `charts`
+  (used by dbt Charts labs — ignore it here).
 
-Write down your schema; this worksheet calls it `<DBT_SCHEMA>`:
+Write down your schema (the first `schema:` line, under `default:`); this worksheet calls
+it `<DBT_SCHEMA>`:
 
 ```bash
-grep schema ~/.dbt/profiles.yml
+grep -m 1 schema ~/.dbt/profiles.yml
 ```
 
 Marts land in `<DBT_SCHEMA>` and staging models in `<DBT_SCHEMA>_staging`, both in your
@@ -511,6 +569,9 @@ Run every command from inside `~/lab-dbt`, in a terminal where your token is set
    dbtf parse
    ```
 
+   Expect one warning (`[UnusedResourceConfigPath (dbt1097)]`) about `models.weather_lab.marts`
+   until you create the marts in Part 12.
+
 2. Build the staging models this exercise uses:
 
    ```bash
@@ -532,8 +593,11 @@ Run every command from inside `~/lab-dbt`, in a terminal where your token is set
    - **MDLS write test** and **MDLS read-back test**: Lake Compute can write to your lake
    - **Snowflake propagation test**: what Lake Compute writes becomes visible in Snowflake,
      through the catalog integration you created in Part 4
+   - **PAT mint test** (followed by PAT hygiene summary lines)
 
-   The output ends with **All checks passed!**
+   Look for **All checks passed!** in the output. Several Snowflake account-casing
+   warnings may print after it (`Finished 'debug' with ... warnings`); those warnings are
+   harmless.
 
 **Checkpoint:** `dbtf debug` passes every check, and
 `stg_weather__daily` is an Iceberg table in your Dev database, in the schema
@@ -558,16 +622,16 @@ Use these files:
 
 - Build `fct_weather_observations` at one row per `daily.id`. Use `ref('stg_weather__daily')` and select the source key as `observation_id`.
 - Derive `group_key` from `country`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
-- Calculate `metric_value` from `tmax` using safe numeric conversion. Convert arithmetic inputs before calculating. Division by zero must produce null. This measures the daily maximum temperature in source units (Celsius).
+- Calculate `metric_value` from `tmax` using safe numeric conversion. This measures the daily maximum temperature in source units (Celsius).
 - Preserve `synced_at`. Set `requires_review` to `metric_value >= review_threshold`, initially 30. Missing metrics and their flags stay null; never silently turn them into zero or false.
 - Build `mart_weather_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
 - Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
 - Use these exact output column names on `mart_weather_review_summary`, because the aggregate checks later in this worksheet query them: `observation_count`, `measured_count`, `missing_metric_count`, `review_count`.
 
-1. Create `models/marts` and `tests` if needed. Write the fact SQL first: start with the
-   staging input(s), give the output columns explicit names and implement the model
-   requirements above. Use CTEs to separate normalization, joins or ranking from derived
-   business flags.
+1. Inspect `models/staging/stg_weather__daily.sql` to check its exact column names. (`models/marts` and
+   `tests` already exist.) Write the fact SQL first: start with the staging input(s), give
+   the output columns explicit names and implement the model requirements above. Use CTEs
+   to separate normalization, joins or ranking from derived business flags.
 2. Start each mart with `{{ config(adapter='lakecompute', materialized='table') }}`. This one
    line moves the model from Snowflake to Lake Compute. Use `ref()` for staging dependencies;
    never hard-code your schema in SQL.
@@ -638,6 +702,10 @@ Try your own implementation before comparing it with the **Full answer** at the 
    git push
    ```
 
+   Git may print a notice about configuring your name and email automatically (harmless),
+   and `git status` may still list `.gitignore` as modified because dbt adds
+   `dbt_internal_packages/` to it.
+
 **Checkpoint:** The marts and their tests pass on Lake Compute, and you have your aggregate
 result.
 
@@ -647,7 +715,7 @@ result.
 
 Every model you built is a table in Snowflake, whichever adapter built it.
 
-1. In your Snowflake worksheet, look at the staging table Snowflake built:
+1. In your Snowflake SQL file, look at the staging table Snowflake built:
 
    ```sql
    SHOW ICEBERG TABLES IN SCHEMA <your Dev database>.<DBT_SCHEMA>_STAGING;
@@ -666,6 +734,10 @@ Every model you built is a table in Snowflake, whichever adapter built it.
    select coalesce(sum(observation_count), 0) as observations, coalesce(sum(measured_count), 0) as measured, coalesce(sum(missing_metric_count), 0) as missing, coalesce(sum(review_count), 0) as flagged from <your Dev database>.<DBT_SCHEMA>.MART_WEATHER_REVIEW_SUMMARY;
    ```
 
+> **Tip:** Run `SHOW ICEBERG TABLES IN DATABASE <your Dev database>;` to see which
+> adapter built each table — staging tables show catalog `SNOWFLAKE` (`MANAGED`), while
+> the two marts show your `FIVETRAN_CATALOG_...` integration (`UNMANAGED`).
+
 **Checkpoint:** Snowflake reads the staging tables it built and the marts Lake Compute
 built, in your Dev database.
 
@@ -676,7 +748,7 @@ built, in your Dev database.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | **AWS Read and Write Access** test fails | You opened someone else's destination, or the bucket, prefix or role ARN was mistyped | Check that the destination name matches your **Fivetran Destination** field and the values match your 1Password link, then re-run the test; if it still fails, ask the instructor to confirm your destination was given access to your role |
-| `SHOW ICEBERG TABLES` returns nothing | The initial sync hasn't finished, or the statement came from someone else's destination | Check the sync is complete (Part 3) and that you copied the statement from the destination in your **Fivetran Destination** field, wait for one refresh interval, then run it again |
+| `SHOW ICEBERG TABLES` returns nothing | The initial sync hasn't finished, or the statement came from someone else's destination | Check the sync is complete (Part 3) and that you copied the statement from the destination in your **Fivetran Destination** field, wait about a minute, then run it again |
 | `dbt` says the profile is misconfigured or doesn't know `lakecompute` | You ran `dbt` (dbt Core 1.x) | Use `dbtf` |
 | dbt refuses to run Lake Compute | The two settings from Part 7 are missing in this terminal | Run `source ~/.bashrc` and check them again (Part 7, step 1) |
 | Snowflake sign-in fails with a key-pair or private key error | The key file is missing, incomplete or not `600` | Recreate `~/.dbt/snowflake_key.p8` from the whole **Snowflake Private Key**, including the `BEGIN` and `END` lines (Part 7) |

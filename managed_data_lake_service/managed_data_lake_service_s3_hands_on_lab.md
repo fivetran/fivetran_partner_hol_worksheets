@@ -67,14 +67,20 @@ catalog-linked database — the recommended, documented path.
 
 ## Part 1: Accessing the provided resources
 
-1. Log in to Fivetran at `https://fivetran.com/login`.
-   - If you just signed up for the first time, use the username and password you used
-     for your sign-up.
-   - If you already have a Fivetran account, use those credentials.
-2. Switch to the `MDLS_HANDS_ON_LAB` account via the drop-down menu in the top left.
+1. Accept your Fivetran invitation and log in at `https://fivetran.com/login`.
+   - If you are new to Fivetran, open the invitation email from `notifications@fivetran.com`,
+     click **Accept Invite** and set a password. **Do not sign up for a new account or trial.**
+   - The set-password page appears only the first time you open the invite link. If you open
+     it again and land on the login screen without having set a password, click **Forgot your
+     password?** to set one.
+   - If you already have a Fivetran account, sign in with those credentials.
+2. If you belong to more than one Fivetran account, switch to `MDLS_HANDS_ON_LAB` via the
+   drop-down menu in the top left. New users land directly in the lab account (with no
+   account drop-down).
 3. Log in to Snowflake.
    - Click the link provided in **Part 0: Credentials**.
-   - Enter the provided username and password and click **Sign in**.
+   - Ignore **Sign in using OKTA SSO**. Enter the provided username and password and click
+     **Sign in**.
 
    > **MFA enrollment:** Snowflake requires multi-factor authentication for password
    > sign-ins. The first time you sign in, Snowflake will prompt you to enroll and
@@ -101,7 +107,7 @@ We'll begin by setting up a Managed Data Lake destination.
 
 3. Three Fivetran Managed Data Lake Service options appear. Select the
    **S3 Data Lake** option by clicking its **Set up** button.
-4. For **Bucket name**, enter the **S3 Bucket** value from your 1Password link.
+4. For **Bucket**, enter the **S3 Bucket** value from your 1Password link.
 5. For **Fivetran Role ARN**, enter the **S3 Role ARN** value from your 1Password link.
 6. For **S3 Prefix Path**, enter the **S3 Prefix Path** value from your 1Password link.
    Use it exactly as given: your role can only write under this prefix, so any other value
@@ -112,8 +118,9 @@ We'll begin by setting up a Managed Data Lake destination.
    > wrong means recreating the destination, so check your spelling now. This is one of
    > the delivery lessons from Module 02.
 
-7. In **S3 Bucket Region**, select the **S3 Region** value from your 1Password link
-   (`us-west-2`). It must match the bucket's actual region.
+7. There is no **S3 Bucket Region** field to set — Fivetran detects the bucket's region
+   (`us-west-2`, your **S3 Region** value) automatically during **Save & Test**. Leave
+   **AWS Region** under Fivetran processing cloud provider at its default.
 
 8. Leave the **Update AWS Glue Catalog** option untoggled.
 
@@ -136,9 +143,10 @@ We'll begin by setting up a Managed Data Lake destination.
    > the bucket, role ARN and prefix match your 1Password link, then confirm with your
    > instructor that your destination was given access to your role.
 
-11. Let the setup tests run. For S3 these are **Input Validation**, **AWS Read and
-    Write Access**, **Fivetran Catalog Access**, **Bucket Region Test** and optionally
-    **S3 Private Link Test**.
+11. Let the setup tests run. For S3 these are **Input fields validation test**,
+    **Storage region test**, **AWS Read and write access test**,
+    **Fivetran Catalog Access Test**, **Bucket Region Test**, and **S3 Private Link Test**
+    (skipped).
 12. Once the tests complete successfully, click **View Destination**.
 
 **Checkpoint:** All setup tests show green, and your destination appears in the
@@ -153,36 +161,47 @@ use it in Part 4.
 
 Now we'll create a connector to sync data into our managed data lake in S3.
 
-1. Navigate to the **Connections** tab.
+1. Navigate to the **Connections** tab. (You can ignore the paused
+   `fivetran_metadata_<group>` connection already listed — that is the automatic Fivetran
+   Platform connector.)
 2. Click **Add Connection**.
-3. Search for **PostgreSQL** and click **Set up**.
-4. Select your destination (the one from Part 2). 
-   - **Make sure you don't use someone else's destination** — check that the name matches your **Fivetran Destination** field.
-5. Select **Fivetran naming**. The name you provide in the **Destination schema prefix** field becomes the name of
-   your connector. Use the format `<firstname>_<lastname>_pg`.
+3. Search for **PostgreSQL**, hover over it and click **Set up**.
+4. If prompted to choose a destination, select the one from Part 2 (matching your
+   **Fivetran Destination** field); if you only have access to one destination, Fivetran
+   preselects it automatically.
+5. Step through the five-step PostgreSQL setup wizard (click **Next** or **Save and
+   continue** on each step):
+   - **Prerequisites:** review and continue.
+   - **Connection name:** select **Fivetran naming** (the default is Source naming). Set
+     **Destination schema prefix** (default `postgres`) to `<firstname>_<lastname>_pg`.
 
-   > Write this value down. You'll need it in Part 4, because Fivetran combines it with
-   > the source schema name to form the catalog namespace.
+     > Write this value down. You'll need it in Part 4, because Fivetran combines it with
+     > the source schema name to form the catalog namespace.
 
-6. Populate the setup form with the provided PostgreSQL credentials.
-7. For **Authentication Method**, select **Connect with username and password**.
-8. For **Connection method**, make sure **Connect directly** is selected.
-9. For **Update Method**, select **Query-Based**.
-   - *Context:* PostgreSQL's older XMIN and Fivetran Teleport Sync methods have been sunset and replaced by **Query-Based** change data capture. The other available method is **Logical replication** (using the `pgoutput` plugin).
-10. Click **Save & Test**.
-11. Confirm the TLS certificate when prompted.
-12. Wait for the setup tests to complete, then click **Continue**.
-13. Fivetran now fetches all tables, schemas, and columns for the provided database.
-14. The Fivetran database user provided to you via 1Password has access to your lab's industry schema,
+   - **Networking:** make sure **Connect directly** is selected.
+   - **Database access:** enter the provided PostgreSQL credentials. For **Authentication
+     Method**, select **Username and password**.
+   - **Incremental sync:** for **Incremental sync method** (default **Logical Replication**),
+     select **Query-Based**. Leave the **Capture Deletes** toggle on (it is enabled by
+     default and cannot be turned off later).
+     - *Context:* PostgreSQL's older XMIN and Fivetran Teleport Sync methods have been
+       sunset and replaced by **Query-Based** change data capture.
+6. Click **Save & Test**.
+7. When prompted for the TLS certificate, select the certificate using its radio button,
+   then click **Confirm**.
+8. Wait for the setup tests to complete, then click **Continue**.
+9. Fivetran now fetches all tables, schemas, and columns for the provided database.
+10. The Fivetran database user provided to you via 1Password has access to your lab's industry schema,
     referred to in this worksheet as `<industry>`. It is `agriculture` by default; your instructor will
     tell you if your lab uses a different one (for example `retail`). You'll query one of its tables
     later in this lab, referred to as `<table_name>`: any table in your `<industry>` schema (for
     Agriculture, `coffee_prices`).
-15. Make sure the `<industry>` schema and all of its tables are selected.
-16. Click **Save & Continue**.
-17. For handling schema changes, select **Allow all**.
-18. Click **Start Initial Sync**.
-19. Wait for the sync to complete.
+11. Make sure the `<industry>` schema and all of its tables are selected.
+12. Click **Save & Continue**.
+13. For handling schema changes, select **Allow all**.
+14. Click **Start Initial Sync** (if a Fivetran promo popover intercepts your first click,
+    dismiss it and click **Start Initial Sync** again).
+15. Wait for the sync to complete.
 
 **Checkpoint:** The connection shows a completed initial sync of the `<industry>` schema.
 Fivetran has written each table's data to
@@ -228,15 +247,17 @@ credentials vended by the catalog, so no Snowflake external volume is required.
    - `OAUTH_CLIENT_ID`
    - `OAUTH_CLIENT_SECRET`
 
-   > **The client secret is displayed once.** Copy it somewhere safe now. Regenerating
-   > it immediately invalidates the old one and breaks any existing Snowflake catalog
-   > integration until you update it.
+   > **The client secret is displayed once.** Copy the whole statement right away. On a
+   > later visit, `OAUTH_CLIENT_SECRET` displays as `'********'` and running it fails with
+   > `unauthorized_client`. If you see asterisks, click **Regenerate client secret** and
+   > copy the new statement (regenerating immediately invalidates the old one and breaks
+   > any existing Snowflake catalog integration until you update it).
 
-### 4.2 Open a Snowflake worksheet
+### 4.2 Open a Snowflake SQL file
 
 1. Navigate to the provided Snowflake account.
-2. Click **Create** and select **SQL Worksheet**.
-3. Rename the worksheet so it's easy to find, using the format
+2. Click **Create → SQL file** (this opens an editor in **Workspaces**).
+3. Rename the file from its right-click menu so it's easy to find, using the format
    `<firstname>_<lastname>_mdls_hol`.
 
 ### 4.3 Create the catalog integration and linked database
@@ -264,7 +285,7 @@ CREATE OR REPLACE CATALOG INTEGRATION fivetran_catalog_mystify_velvet
     OAUTH_ALLOWED_SCOPES = ('PRINCIPAL_ROLE:ALL')
   )
   ENABLED = TRUE,
-  REFRESH_INTERVAL_SECONDS = 30; -- Configurable: adjust this value to control how often Snowflake refreshes the catalog integration
+  REFRESH_INTERVAL_SECONDS = 1800; -- Configurable: adjust this value to control how often Snowflake refreshes the catalog integration
 
 CREATE DATABASE catalog_db_mystify_velvet
   LINKED_CATALOG = (
@@ -281,7 +302,13 @@ CREATE DATABASE catalog_db_mystify_velvet
 > connector name.
 
 2. Execute the statement. A successful run returns a status message confirming the
-integration was created.
+   integration was created. Once your tables appear in section 4.4, delete the
+   `CREATE CATALOG INTEGRATION` statement from your SQL file (or replace
+   `OAUTH_CLIENT_SECRET` with a placeholder) so the secret is not left saved in clear text.
+
+> **Do not click Fix on errors.** If Snowflake's error panel offers a **Fix** button (the
+> AI assistant), don't use it or accept AI suggestions on this statement — it can rewrite
+> the SQL and alter your client secret.
 
 > **Two parameters people leave out.** `ACCESS_DELEGATION_MODE = VENDED_CREDENTIALS` is
 > what selects the vended-credentials path — without it you are configuring the
@@ -379,10 +406,10 @@ That difference is the whole reason the first approach is recommended.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | **AWS Read and Write Access** test fails | You opened someone else's destination, or the bucket, prefix or role ARN was mistyped | Check that the destination name matches your **Fivetran Destination** field and the values match your 1Password link, then re-run the test; if it still fails, ask the instructor to confirm your destination was given access to your role |
-| **Bucket Region Test** fails | Wrong region selected | Select the **S3 Region** from your 1Password link; recreate the destination if it was already saved, since the region can't be changed |
+| **Bucket Region Test** fails | Bucket name is mistyped or points to a bucket in an unsupported region | Check that **Bucket** matches the **S3 Bucket** value from your 1Password link; recreate the destination if it was already saved, since the bucket and region can't be changed |
 | Catalog integration creation fails on auth | Client secret mistyped, or values copied from the wrong tab | Re-copy the whole generated statement from **Catalog integration → Snowflake**, not Base configuration; the secret displays once |
 | Snowflake asks for an external volume you never created | `ACCESS_DELEGATION_MODE = VENDED_CREDENTIALS` omitted from `REST_CONFIG` | Recreate the catalog integration with that parameter — it is what selects the vended-credentials path |
-| `SHOW ICEBERG TABLES` returns nothing | The initial sync hasn't finished, or the statement came from someone else's destination | Check the sync is complete (Part 3) and that you copied the statement from the destination in your **Fivetran Destination** field, wait for one refresh interval, then run it again |
+| `SHOW ICEBERG TABLES` returns nothing | The initial sync hasn't finished, or the statement came from someone else's destination | Check the sync is complete (Part 3) and that you copied the statement from the destination in your **Fivetran Destination** field, wait about a minute, then run it again |
 | Tables appear but a query returns no rows | Initial sync hadn't finished when the catalog last refreshed | Wait for one refresh interval (`REFRESH_INTERVAL_SECONDS` in your statement) and re-run |
 | `WAREHOUSE` parameter rejected | Snowflake warehouse name used instead of the Fivetran group ID | The `WAREHOUSE` field on the catalog integration takes your Fivetran **group ID** |
 | You see other participants' tables | The statement came from someone else's destination | Recreate the integration and database from the statement on your own destination's **Catalog integration → Snowflake** tab |
