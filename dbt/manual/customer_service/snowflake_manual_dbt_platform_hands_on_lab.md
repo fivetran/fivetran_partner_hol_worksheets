@@ -21,7 +21,7 @@ Build **Response-length review** from the synced Customer Service data. Configur
 3. In **Connection details**, set **Database** to your provisioned development database ending in `_DEV`. Use **Key pair** authentication and enter your assigned username and private key directly from the 1Password credential link. Leave the passphrase blank unless one was explicitly provided.
 4. Set **Schema** to `dbt_<firstname>_<lastname>` and preserve the instructor-provided role and warehouse. Leave the target name at its default. Test and save; do not target the landing database or shared `LABSTUDIOS` database.
 5. If permissions or credentials are missing, have the instructor repair your provisioned access before continuing.
-6. Restart Studio if needed and confirm it is connected. Select the **`lab-work`** branch (**Change branch → `lab-work`**) and work on it throughout the exercise. If your instructor gives you a different branch, such as a personal branch `<firstname>_<lastname>_dbt_addon`, use that one instead.
+6. Open the **⋯** menu at the bottom right and choose **Restart Studio** if needed (Studio's status bar can occasionally stay on **Disconnected** even when credentials work — if commands run normally in Part 4, you can ignore the badge). Select the **`lab-work`** branch (**Change branch → `lab-work`**) and work on it throughout the exercise. If your instructor gives you a different branch, such as a personal branch `<firstname>_<lastname>_dbt_addon`, use that one instead.
 7. Open **dbt version → Personal version override**, select the instructor-approved **v2 Stable** runtime, and save/restart. Do not edit the shared Development environment. Confirm the actual runtime in command logs; UI wording can change.
 
 > **Checkpoint:** Studio connects to your assigned Snowflake target, your working branch (`lab-work` unless your instructor said otherwise) is selected and the runtime is confirmed.
@@ -71,7 +71,7 @@ Use these files:
 
 - Build `fct_customer_service_observations` at one row per `interactions.id`. Use `ref('stg_customer_service__interactions')` and select the source key as `observation_id`.
 - Derive `group_key` from `category`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
-- Calculate `metric_value` from `length(response)` using safe numeric conversion. Convert arithmetic inputs before calculating. Division by zero must produce null. This measures response length in characters.
+- Calculate `metric_value` from `length(response)` using safe numeric conversion. This measures response length in characters.
 - Preserve `synced_at`. Set `requires_review` to `metric_value < review_threshold`, initially 100. Missing metrics and their flags stay null; never silently turn them into zero or false.
 - Build `mart_customer_service_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
 - Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
@@ -81,11 +81,11 @@ Use these files:
 3. Write the second mart from `ref()` of your fact. Keep its documented grain. Review null handling and arithmetic before moving on.
 4. Create the YAML file with `version: 2`, a `models` list, descriptions, column definitions and `data_tests`. Add `unique`/`not_null` only where the contract requires them. For relationships, use `arguments: {to: ref('model_name'), field: key_column}` with the actual model and field. Do not duplicate the existing staging model declarations.
 5. Write the singular test as one or more SELECTs joined with `union all`. Each SELECT returns a failure label only when an invariant is violated. A passing singular test returns zero rows.
-6. Inspect **Lineage**. Try your own implementation before comparing it with the **Full answer** at the end. The appendix includes every new file and the complete minimal project configuration.
+6. Inspect **Lineage** (if the default `2+...+2` selector stops before the source, enter `+mart_customer_service_review_summary` in the selector box and click **Update Graph**). Try your own implementation before comparing it with the **Full answer** at the end. The appendix includes every new file and the complete minimal project configuration.
 
 ## Part 4: Build and validate
 
-1. Inspect the resolved targets before executing:
+1. Open the **Commands** tab in Studio's bottom panel (Studio may open on **dbt Wizard** by default) and inspect the resolved targets before executing:
 
 ```bash
 dbt ls --select +mart_customer_service_review_summary --resource-type model --output json --output-keys name database schema alias
@@ -116,7 +116,7 @@ These are aggregate validation results through the dbt connection, not a request
 
 ## Part 5: Compare dbt State decisions
 
-1. Under **Your profile → Credentials → this project → User development settings**, enable **dbt State**, save and restart Studio. Preserve your target and credentials.
+1. Under **Your profile → Credentials → this project → User development settings**, enable **dbt State**, save, then open **⋯ → Restart Studio**. Preserve your target and credentials.
 2. Run the exact build command from Part 4. Read the execution logs to confirm the runtime and that State is enabled. Record models built/reused and tests executed/reused separately.
 3. Without changing code, variables or source data, run the same command again. Compare State's decisions; elapsed time alone is not proof of reuse.
 4. Temporarily change `review_threshold` in your project from `100` to `200`. This changes the illustrative review rule without updating source data.
@@ -136,9 +136,10 @@ Views can expose changed upstream values without rebuilding their definitions. R
 
 ### Prepare the branch and target
 
-1. Review `dbt_project.yml` and the four new exercise files. Commit and push only those changes to your working branch. Exclude unrelated changes and all credentials.
-2. Use **Go to repository** to verify the remote branch has the final SQL, YAML and test files and the restored threshold. Record the exact branch and commit SHA as `<DEPLOY_BRANCH>` and `<DEPLOY_COMMIT>`.
-3. Confirm `<DEPLOY_SCHEMA>` is separate from your Studio target and other attendees' targets. Ask the instructor to provide a dedicated deployment connection profile that can read the source and create the deployment marts and staging views. Personal Studio credentials do not automatically configure deployment credentials.
+1. Create `macros/log_customer_service_review_totals.sql` using the helper in the **Full answer**. Run `dbt run-operation log_customer_service_review_totals` in Studio and confirm its totals match your restored baseline. This helper logs the totals and effective target through the current connection.
+2. Review `dbt_project.yml`, the four model/test files and the new macro. Commit and push only those changes to your working branch. Exclude unrelated changes and all credentials.
+3. Use **Go to repository** to verify the remote branch has the final SQL, YAML, test and macro files and the restored threshold. Record the exact branch and commit SHA as `<DEPLOY_BRANCH>` and `<DEPLOY_COMMIT>`.
+4. Confirm `<DEPLOY_SCHEMA>` is separate from your Studio target and other attendees' targets. Ask the instructor to provide a dedicated deployment connection profile that can read the source and create the deployment marts and staging views. Personal Studio credentials do not automatically configure deployment credentials.
 
 ### Configure the environment
 
@@ -156,7 +157,7 @@ Views can expose changed upstream values without rebuilding their definitions. R
 dbt build --select +mart_customer_service_review_summary
 ```
 
-3. Add the aggregate command from Part 4 as a second job command. This verifies deployment results through the job's own target and credentials.
+3. Add `dbt run-operation log_customer_service_review_totals` as the second job command. The deployment job form rejects inline `dbt show` commands; this macro logs the same aggregate check through the job's own target and credentials.
 4. Inherit the runtime and State settings from the environment. Keep **Compare changes against** at **No deferral** for this exercise. Keep source-freshness execution off. Turn off scheduled and job-completion triggers. Save and recheck the job settings.
 5. Click **Run now** once and wait for the final result. Confirm the Git commit is `<DEPLOY_COMMIT>`, the logs show the expected runtime/State setting, the source variables resolve correctly and output relations use your deployment schema/dataset (plus `_staging` for staging).
 6. Compare the aggregate output with the restored Studio baseline. Record the run URL, final status, executed/reused counts and comparison result. If results differ, investigate source changes, target/profile or remote commit before rerunning.
@@ -294,4 +295,21 @@ from {{ ref('mart_customer_service_review_summary') }}
 where measured_count + missing_metric_count <> observation_count
    or review_count > measured_count
    or review_count < 0
+```
+
+### `macros/log_customer_service_review_totals.sql`
+
+```sql
+{% macro log_customer_service_review_totals() %}
+  {% set sql %}
+    select coalesce(sum(observation_count), 0) as observations, coalesce(sum(measured_count), 0) as measured, coalesce(sum(missing_metric_count), 0) as missing, coalesce(sum(review_count), 0) as flagged from {{ ref('mart_customer_service_review_summary') }}
+  {% endset %}
+  {% if execute %}
+    {% set results = run_query(sql) %}
+    {% for row in results.rows %}
+      {{ log('Customer Service totals: observations=' ~ row[0] ~ ', measured=' ~ row[1] ~ ', missing=' ~ row[2] ~ ', flagged=' ~ row[3], info=true) }}
+    {% endfor %}
+    {{ log('Deployment target: ' ~ target.database ~ '.' ~ target.schema, info=true) }}
+  {% endif %}
+{% endmacro %}
 ```

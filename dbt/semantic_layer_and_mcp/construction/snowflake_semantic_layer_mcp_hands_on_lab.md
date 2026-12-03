@@ -33,9 +33,9 @@ Turn your **Construction risk review** marts into governed metrics that an AI as
 
 ## Part 1: Confirm your branch and dev target
 
-1. Open your **dbt Platform Project URL** and open **Studio**. Wait for the status to show **Parsed**. If it stays **Disconnected**, open the **⋯** menu, choose **Restart Studio** and wait again.
+1. Open your **dbt Platform Project URL** and open **Studio**. Wait for the status to show **Parsed**. If it stays **Disconnected**, open the **⋯** menu at the bottom right, choose **Restart Studio** and wait again. (Studio's status bar can occasionally remain on **Disconnected** even when credentials work — if step 3 runs normally, you can ignore the badge.)
 2. Confirm the branch selector shows **`lab-work`**. If not, choose **Change branch → `lab-work`**. (`main` is read-only in Studio.)
-3. Confirm your dev target in the Studio command bar:
+3. Open the **Commands** tab in Studio's bottom panel (Studio may open on **dbt Wizard** by default) and confirm your dev target:
 
 ```bash
 dbt show --inline "select '{{ target.database }}' as target_database, '{{ target.schema }}' as target_schema"
@@ -335,6 +335,13 @@ Use a personal access token, not a **Semantic Layer credential**. The Semantic L
 
 1. Open the **Gateway URL** from your 1Password item and sign in with your **Guacamole Username** and **Guacamole Password**. Your Linux desktop opens in the browser.
 2. Open **Terminal**.
+
+   > **Tips:** In the workstation terminal, paste with **CTRL + SHIFT + V**. Guacamole's
+   > clipboard can occasionally paste empty or the previous item you copied — if that
+   > happens, press **CTRL + ALT + SHIFT** to open the Guacamole clipboard panel, paste
+   > the text into its box, close the panel and paste again. If the browser session
+   > disconnects, click **Reconnect** (your terminal and files stay intact).
+
 3. Copy the **dbt MCP Command** from your 1Password item. It already contains the lab's dbt host and both of your environment IDs. Paste it into the terminal, but don't press Enter yet. It looks like this:
 
 ```bash

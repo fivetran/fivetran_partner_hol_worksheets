@@ -65,8 +65,11 @@ the object model from Module 1 onto real API calls.
 
 ### Access Fivetran (new users)
 
-1. Log in to Fivetran at `https://fivetran.com/login`. If you just signed up, use the username and
-   password from your sign-up.
+1. Accept your Fivetran invitation email from `notifications@fivetran.com` (**Accept Invite**)
+   and set a password, then log in at `https://fivetran.com/login`. **Do not sign up for a
+   new account or trial.** (The set-password page appears only the first time you open the
+   invite link — if you open it again and land on the login screen without having set a
+   password, click **Forgot your password?** to set one.)
 2. You'll go through a new-user flow. When prompted to **Tell us about yourself**, click **Other**.
 3. When asked **What software do you currently use**, click **Skip**.
 4. When prompted **Get ready to set up your first connection**, click **Let's go**.
@@ -77,7 +80,9 @@ the object model from Module 1 onto real API calls.
 1. Log in with your existing Fivetran credentials.
    - If you forgot your password, use the **Forgot your
    password?** link.
-2. Switch to the `PROG_MANAGEMENT_HANDS_ON_LAB` account via the drop-down menu in the top left.
+2. If you belong to more than one Fivetran account, switch to `PROG_MANAGEMENT_HANDS_ON_LAB`
+   via the drop-down menu in the top left. (New users land directly in the lab account with
+   no account drop-down.)
 
 ---
 

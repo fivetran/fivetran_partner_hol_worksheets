@@ -66,7 +66,7 @@ Create a **Hybrid Deployment agent** in Fivetran and install it on your own **VM
 ## Part 1: Accessing the provided resources
 
 ### Access Fivetran (new users)
-1. Log in at `https://fivetran.com/login` with the username/password you signed up with.
+1. Accept your Fivetran invitation email from `notifications@fivetran.com` (**Accept Invite**) and set a password, then log in at `https://fivetran.com/login`. **Do not sign up for a new account or trial.** (The set-password page appears only the first time you open the invite link — if you open it again and land on the login screen without having set a password, click **Forgot your password?** to set one.)
 2. In the new-user flow: at **Tell us about yourself**, click **Skip**.
 3. At **What software do you currently use**, select **Salesforce** and click **Next**
    (dummy selection — the choice doesn't matter here).
@@ -75,7 +75,7 @@ Create a **Hybrid Deployment agent** in Fivetran and install it on your own **VM
 
 ### Access Fivetran (existing users)
 1. Log in with your existing Fivetran credentials (use **Forgot your password?** if needed).
-2. Switch to the `HYBRID_DEPLOYMENT_HANDS_ON_LAB` account via the account drop-down in the top left.
+2. If you belong to more than one Fivetran account, switch to `HYBRID_DEPLOYMENT_HANDS_ON_LAB` via the account drop-down in the top left. (New users land directly in the lab account with no drop-down.)
 
 ### Access your Hybrid Deployment VM
 Log in to the VM over SSH with the SSH command and password you were assigned.
@@ -171,7 +171,7 @@ docker container logs container_id --follow
 ## Part 3: Creating a connector
 
 1. Go to the **Connections** tab and click **Add connector**.
-2. Search for **Oracle** and click **Set up**.
+2. Search for **Oracle**, hover over it and click **Set up**.
 3. Select the destination you created (make sure it's **yours**, not someone else's).
 4. In **Destination schema prefix**, use `<firstname>_<lastname>_oracle` — this
    becomes your connection name.
@@ -187,7 +187,7 @@ docker container logs container_id --follow
    - The Fivetran database user provided to you via 1Password has access to your lab's industry schema, referred to below as `<industry>`. It is **agriculture** by default; your instructor will tell you if your lab uses a different one (for example **retail**)
    - Make sure the `<industry>` schema and all of its tables are selected, then click **Save & Continue**.
 13. For handling schema changes, select **Allow all**.
-14. Click **Start Initial Sync**. While it runs, continue to Part 4.
+14. Click **Start Initial Sync** (if a Fivetran promo popover intercepts your first click, dismiss it and click **Start Initial Sync** again). While it runs, continue to Part 4.
 
 > **Checkpoint:** Your Oracle connector is created and its initial sync of the `<industry>` schema completes successfully.
 

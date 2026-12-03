@@ -21,7 +21,7 @@ Build **Renewal review** from the synced Sales data. Configure your personal dev
 3. In **Connection details**, set **Database** to your provisioned development database ending in `_DEV`. Use **Key pair** authentication and enter your assigned username and private key directly from the 1Password credential link. Leave the passphrase blank unless one was explicitly provided.
 4. Set **Schema** to `dbt_<firstname>_<lastname>` and preserve the instructor-provided role and warehouse. Leave the target name at its default. Test and save; do not target the landing database or shared `LABSTUDIOS` database.
 5. If permissions or credentials are missing, have the instructor repair your provisioned access before continuing.
-6. Restart Studio if needed and confirm it is connected. Select the **`lab-work`** branch (**Change branch → `lab-work`**) and work on it throughout the exercise. If your instructor gives you a different branch, such as a personal branch `<firstname>_<lastname>_dbt_addon`, use that one instead.
+6. Open the **⋯** menu at the bottom right and choose **Restart Studio** if needed (Studio's status bar can occasionally stay on **Disconnected** even when credentials work — if commands run normally in Part 4, you can ignore the badge). Select the **`lab-work`** branch (**Change branch → `lab-work`**) and work on it throughout the exercise. If your instructor gives you a different branch, such as a personal branch `<firstname>_<lastname>_dbt_addon`, use that one instead.
 7. Open **dbt version → Personal version override**, select the instructor-approved **v2 Stable** runtime, and save/restart. Do not edit the shared Development environment. Confirm the actual runtime in command logs; UI wording can change.
 
 > **Checkpoint:** Studio connects to your assigned Snowflake target, your working branch (`lab-work` unless your instructor said otherwise) is selected and the runtime is confirmed.
@@ -92,7 +92,7 @@ Use these files:
 
 - Build `fct_sales_observations` at one row per `qbr_data.record_id`. Use `ref('stg_sales__qbr_data')` and select the source key as `observation_id`.
 - Derive `group_key` from `industry`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
-- Calculate `metric_value` from `renewal_probability` using safe numeric conversion. Convert arithmetic inputs before calculating. Division by zero must produce null. This measures the record-level renewal probability on a 0–100 scale.
+- Calculate `metric_value` from `renewal_probability` using safe numeric conversion. This measures the record-level renewal probability on a 0–100 scale.
 - Preserve `synced_at`. Set `requires_review` to `metric_value < review_threshold`, initially 60. Missing metrics and their flags stay null; never silently turn them into zero or false.
 - Build `mart_sales_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
 - Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
@@ -121,11 +121,11 @@ change settings, commit or push. Do not request credentials or warehouse-console
 
 3. Review the proposed joins, grain, expressions, tests and file paths. Ask Wizard to correct discrepancies before approving edits.
 4. Approve only the four exercise files. Inspect the diff and confirm the earlier project-variable changes are still yours. Keep unrelated files unchanged.
-5. Inspect **Lineage** for both marts. Explain the dependencies before running commands.
+5. Inspect **Lineage** for both marts (if the default `2+...+2` selector stops before the source, enter `+mart_sales_review_summary` in the selector box and click **Update Graph**). Explain the dependencies before running commands.
 
 ## Part 4: Build and validate
 
-1. Inspect the resolved targets before executing:
+1. Open the **Commands** tab in Studio's bottom panel (Studio may open on **dbt Wizard** by default) and inspect the resolved targets before executing:
 
 ```bash
 dbt ls --select +mart_sales_review_summary --resource-type model --output json --output-keys name database schema alias
@@ -161,7 +161,7 @@ These are aggregate validation results through the dbt connection, not a request
 
 ## Part 5: Compare dbt State decisions
 
-1. Under **Your profile → Credentials → this project → User development settings**, enable **dbt State**, save and restart Studio. Preserve your target and credentials.
+1. Under **Your profile → Credentials → this project → User development settings**, enable **dbt State**, save, then open **⋯ → Restart Studio**. Preserve your target and credentials.
 2. Run the exact build command from Part 4. Read the execution logs to confirm the runtime and that State is enabled. Record models built/reused and tests executed/reused separately.
 3. Without changing code, variables or source data, run the same command again. Compare State's decisions; elapsed time alone is not proof of reuse.
 4. Temporarily change `review_threshold` in your project from `60` to `80`. This changes the illustrative review rule without updating source data.
@@ -181,9 +181,10 @@ Views can expose changed upstream values without rebuilding their definitions. R
 
 ### Prepare the branch and target
 
-1. Review `dbt_project.yml` and the four new exercise files. Commit and push only those changes to your working branch. Exclude unrelated changes and all credentials.
-2. Use **Go to repository** to verify the remote branch has the final SQL, YAML and test files and the restored threshold. Record the exact branch and commit SHA as `<DEPLOY_BRANCH>` and `<DEPLOY_COMMIT>`.
-3. Confirm `<DEPLOY_SCHEMA>` is separate from your Studio target and other attendees' targets. Ask the instructor to provide a dedicated deployment connection profile that can read the source and create the deployment marts and staging views. Personal Studio credentials do not automatically configure deployment credentials.
+1. Create `macros/log_sales_review_totals.sql` using the helper in the **Deployment validation helper**. Run `dbt run-operation log_sales_review_totals` in Studio and confirm its totals match your restored baseline. This helper logs the totals and effective target through the current connection.
+2. Review `dbt_project.yml`, the four model/test files and the new macro. Commit and push only those changes to your working branch. Exclude unrelated changes and all credentials.
+3. Use **Go to repository** to verify the remote branch has the final SQL, YAML, test and macro files and the restored threshold. Record the exact branch and commit SHA as `<DEPLOY_BRANCH>` and `<DEPLOY_COMMIT>`.
+4. Confirm `<DEPLOY_SCHEMA>` is separate from your Studio target and other attendees' targets. Ask the instructor to provide a dedicated deployment connection profile that can read the source and create the deployment marts and staging views. Personal Studio credentials do not automatically configure deployment credentials.
 
 ### Configure the environment
 
@@ -201,7 +202,7 @@ Views can expose changed upstream values without rebuilding their definitions. R
 dbt build --select +mart_sales_review_summary
 ```
 
-3. Add the aggregate command from Part 4 as a second job command. This verifies deployment results through the job's own target and credentials.
+3. Add `dbt run-operation log_sales_review_totals` as the second job command. The deployment job form rejects inline `dbt show` commands; this macro logs the same aggregate check through the job's own target and credentials.
 4. Inherit the runtime and State settings from the environment. Keep **Compare changes against** at **No deferral** for this exercise. Keep source-freshness execution off. Turn off scheduled and job-completion triggers. Save and recheck the job settings.
 5. Click **Run now** once and wait for the final result. Confirm the Git commit is `<DEPLOY_COMMIT>`, the logs show the expected runtime/State setting, the source variables resolve correctly and output relations use your deployment schema/dataset (plus `_staging` for staging).
 6. Compare the aggregate output with the restored Studio baseline. Record the run URL, final status, executed/reused counts and comparison result. If results differ, investigate source changes, target/profile or remote commit before rerunning.
@@ -219,3 +220,22 @@ You configured a personal dbt Platform target, turned source observations into t
 - [dbt State](https://docs.getdbt.com/docs/deploy/dbt-state-about)
 - [Deployment environments](https://docs.getdbt.com/docs/deploy/deploy-environments)
 - [dbt Wizard in Studio](https://docs.getdbt.com/docs/platform/wizard-platform)
+
+## Deployment validation helper
+
+### `macros/log_sales_review_totals.sql`
+
+```sql
+{% macro log_sales_review_totals() %}
+  {% set sql %}
+    select coalesce(sum(observation_count), 0) as observations, coalesce(sum(measured_count), 0) as measured, coalesce(sum(missing_metric_count), 0) as missing, coalesce(sum(review_count), 0) as flagged from {{ ref('mart_sales_review_summary') }}
+  {% endset %}
+  {% if execute %}
+    {% set results = run_query(sql) %}
+    {% for row in results.rows %}
+      {{ log('Sales totals: observations=' ~ row[0] ~ ', measured=' ~ row[1] ~ ', missing=' ~ row[2] ~ ', flagged=' ~ row[3], info=true) }}
+    {% endfor %}
+    {{ log('Deployment target: ' ~ target.database ~ '.' ~ target.schema, info=true) }}
+  {% endif %}
+{% endmacro %}
+```

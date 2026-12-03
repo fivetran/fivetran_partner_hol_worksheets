@@ -57,9 +57,12 @@ In this lab you will:
 
 ### Access Fivetran (new users)
 
-1. Log in to Fivetran at `https://fivetran.com/login`.
-2. If you just signed up for the first time, use the username and password from your
-   sign-up.
+1. Accept your Fivetran invitation email from `notifications@fivetran.com` (**Accept Invite**)
+   and set a password, then log in at `https://fivetran.com/login`. **Do not sign up for a
+   new account or trial.**
+2. The set-password page appears only the first time you open the invite link — if you open
+   it again and land on the login screen without having set a password, click **Forgot your
+   password?** to set one.
 3. As a new user you'll go through a new-user flow. When prompted to *Tell us about
    yourself*, click **Skip**.
 4. When prompted *What software do you currently use*, click **Other**
@@ -70,7 +73,9 @@ In this lab you will:
 
 1. If you already have a Fivetran account, log in with your existing credentials.
    - If you forgot your password, click the **Forgot your password?** link.
-2. Switch to the account you've been added to using the account drop-down menu.
+2. If you belong to more than one Fivetran account, switch to the account you've been added
+   to using the account drop-down menu in the top left. (New users land directly in the lab
+   account with no account drop-down.)
 
 ---
 

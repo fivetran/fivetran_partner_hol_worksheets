@@ -56,15 +56,22 @@ all the necessary commands are given for **Linux** and run on the workstation.
 
 **Log in to Fivetran**
 
-1. Go to [fivetran.com/login](https://fivetran.com/login).
-2. If you just signed up for the first time, use the username and password from your
-   sign-up. If you already have a Fivetran account, use those credentials.
-3. Switch to the account you've been added to using the account drop-down menu.
+1. Accept your Fivetran invitation and log in at [fivetran.com/login](https://fivetran.com/login).
+   - If you are new to Fivetran, open the invitation email from `notifications@fivetran.com`,
+     click **Accept Invite** and set a password. **Do not sign up for a new account or trial.**
+   - The set-password page appears only the first time you open the invite link. If you open
+     it again and land on the login screen without having set a password, click **Forgot your
+     password?** to set one.
+   - If you already have a Fivetran account, sign in with those credentials.
+2. If you belong to more than one Fivetran account, switch to the account you've been added
+   to using the account drop-down menu in the top left. New users land directly in the lab
+   account (with no account drop-down).
 
 **Log in to Snowflake**
 
 1. Click the provided link in **Part 0: Credentials**.
-2. Enter the provided username and password and click **Sign in**.
+2. Ignore **Sign in using OKTA SSO**. Enter the provided username and password and click
+   **Sign in**.
 
    > **MFA enrollment:** Snowflake requires multi-factor authentication for password
    > sign-ins. The first time you sign in, Snowflake will prompt you to enroll and
@@ -120,7 +127,11 @@ all the necessary commands are given for **Linux** and run on the workstation.
    1Password link to access your workstation.
 2. Once you have logged in, click the **Terminal** icon on the bottom menu.
 
-   > **Tip:** In the workstation terminal, paste with **CTRL + SHIFT + V**.
+   > **Tips:** In the workstation terminal, paste with **CTRL + SHIFT + V**. Guacamole's
+   > clipboard can occasionally paste empty or the previous item you copied — if that
+   > happens, press **CTRL + ALT + SHIFT** to open the Guacamole clipboard panel, paste the
+   > text into its box, close the panel and paste again. If the browser session disconnects,
+   > click **Reconnect** (your terminal and files stay intact).
 
 3. Create a directory called `dbt_hands_on_lab` and navigate into it:
 

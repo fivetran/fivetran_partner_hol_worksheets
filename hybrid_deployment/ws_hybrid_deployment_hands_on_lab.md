@@ -67,7 +67,7 @@ for this lab.
 ## Part 1: Accessing the provided resources
 
 ### Access Fivetran (new users)
-1. Log in at `https://fivetran.com/login` with the username/password you signed up with.
+1. Accept your Fivetran invitation email from `notifications@fivetran.com` (**Accept Invite**) and set a password, then log in at `https://fivetran.com/login`. **Do not sign up for a new account or trial.** (The set-password page appears only the first time you open the invite link — if you open it again and land on the login screen without having set a password, click **Forgot your password?** to set one.)
 2. In the new-user flow: at **Tell us about yourself**, click **Skip**.
 3. At **What software do you currently use**, select **Salesforce** and click **Next**
    (dummy selection — the choice doesn't matter here).
@@ -76,7 +76,7 @@ for this lab.
 
 ### Access Fivetran (existing users)
 1. Log in with your existing Fivetran credentials (use **Forgot your password?** if needed).
-2. Switch to the `HYBRID_DEPLOYMENT_HANDS_ON_LAB` account via the account drop-down in the top left.
+2. If you belong to more than one Fivetran account, switch to `HYBRID_DEPLOYMENT_HANDS_ON_LAB` via the account drop-down in the top left. (New users land directly in the lab account with no drop-down.)
 
 ### Access your Linux workstation
 1. Use the **Gateway URL**, **Guacamole Username**, and **Guacamole Password** from the
@@ -84,7 +84,11 @@ for this lab.
    - DO NOT use someone else's workstation credentials — they are unique to you.
 2. Once you have logged in, click the **Terminal** icon on the bottom menu.
 
-> **Tip:** In the workstation terminal, paste with **CTRL + SHIFT + V**.
+> **Tips:** In the workstation terminal, paste with **CTRL + SHIFT + V**. Guacamole's
+> clipboard can occasionally paste empty or the previous item you copied — if that
+> happens, press **CTRL + ALT + SHIFT** to open the Guacamole clipboard panel, paste the
+> text into its box, close the panel and paste again. If the browser session disconnects,
+> click **Reconnect** (your terminal and files stay intact).
 
 > All commands from here run in the **workstation terminal** (Linux). This lab is
 > terminal-only — you won't need VS Code or any other application on the workstation.
@@ -151,22 +155,20 @@ docker container logs container_id --follow
 ## Part 3: Creating a connector
 
 1. Go to the **Connections** tab and click **Add connector**.
-2. Search for **PostgreSQL** and click **Set up**.
-3. Select the destination you created (make sure it's **yours**, not someone else's).
-4. In **Destination schema prefix**, use `<firstname>_<lastname>_postgres` — this
-   becomes your connection name.
-5. Populate the setup form with the provided PostgreSQL credentials.
-6. For **Authentication Method**, select **Connect with username and password**.
-7. Under **Hybrid Deployment**, ensure **your** agent is selected.
-8. Leave **Require TLS** unchecked.
-9. For **Update Method**, select **Query-Based**.
-10. For **Destination schema names**, select **Fivetran naming**.
-11. Click **Save & Test** and wait for the setup tests to pass, then click **Continue**.
-12. Fivetran fetches all tables, schemas, and columns. 
+2. Search for **PostgreSQL**, hover over it and click **Set up**.
+3. If prompted to choose a destination, select the one you created (make sure it's **yours**, not someone else's); if you only have access to one destination, Fivetran preselects it automatically.
+4. Step through the five-step PostgreSQL setup wizard (click **Next** or **Save and continue** on each step):
+   - **Prerequisites:** review and continue.
+   - **Connection name:** select **Fivetran naming** (the default is Source naming). Set **Destination schema prefix** (default `postgres`) to `<firstname>_<lastname>_postgres` — this becomes your connection name.
+   - **Networking:** under **Hybrid Deployment**, ensure **your** agent is selected, and leave **Require TLS** unchecked.
+   - **Database access:** enter the provided PostgreSQL credentials. For **Authentication Method**, select **Username and password**.
+   - **Incremental sync:** for **Incremental sync method** (default **Logical Replication**), select **Query-Based**. Leave the **Capture Deletes** toggle on (it is enabled by default and cannot be turned off later).
+5. Click **Save & Test** and wait for the setup tests to pass, then click **Continue**.
+6. Fivetran fetches all tables, schemas, and columns. 
    - The database user provisioned for you has access to your lab's industry schema, referred to below as `<industry>`. It is **agriculture** by default; your instructor will tell you if your lab uses a different one (for example **retail**)
    - Make sure the `<industry>` schema and all of its tables are selected, then click **Save & Continue**.
-13. For handling schema changes, select **Allow all**.
-14. Click **Start Initial Sync**. While it runs, continue to Part 4.
+7. For handling schema changes, select **Allow all**.
+8. Click **Start Initial Sync** (if a Fivetran promo popover intercepts your first click, dismiss it and click **Start Initial Sync** again). While it runs, continue to Part 4.
 
 > **Checkpoint:** Your PostgreSQL connector is created and its initial sync of the `<industry>` schema completes successfully.
 

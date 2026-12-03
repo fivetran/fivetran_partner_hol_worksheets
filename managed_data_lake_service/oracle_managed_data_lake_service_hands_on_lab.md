@@ -58,14 +58,20 @@ catalog-linked database — the recommended, documented path.
 
 ## Part 1: Accessing the provided resources
 
-1. Log in to Fivetran at `https://fivetran.com/login`.
-   - If you just signed up for the first time, use the username and password you used
-     for your sign-up.
-   - If you already have a Fivetran account, use those credentials.
-2. Switch to the `MDLS_HANDS_ON_LAB` account via the drop-down menu in the top left.
+1. Accept your Fivetran invitation and log in at `https://fivetran.com/login`.
+   - If you are new to Fivetran, open the invitation email from `notifications@fivetran.com`,
+     click **Accept Invite** and set a password. **Do not sign up for a new account or trial.**
+   - The set-password page appears only the first time you open the invite link. If you open
+     it again and land on the login screen without having set a password, click **Forgot your
+     password?** to set one.
+   - If you already have a Fivetran account, sign in with those credentials.
+2. If you belong to more than one Fivetran account, switch to `MDLS_HANDS_ON_LAB` via the
+   drop-down menu in the top left. New users land directly in the lab account (with no
+   account drop-down).
 3. Log in to Snowflake.
    - Click the link provided in **Part 0: Credentials**.
-   - Enter the provided username and password and click **Sign in**.
+   - Ignore **Sign in using OKTA SSO**. Enter the provided username and password and click
+     **Sign in**.
 
    > **MFA enrollment:** Snowflake requires multi-factor authentication for password
    > sign-ins. The first time you sign in, Snowflake will prompt you to enroll and
@@ -92,7 +98,7 @@ We'll begin by setting up a Managed Data Lake destination.
 
 3. Three Fivetran Managed Data Lake Service options appear. Select the
    **Google Cloud Storage** option by clicking its **Set up** button.
-4. Enter the **Bucket name** provided via the 1Password credentials link.
+4. For **Bucket**, enter the bucket name provided via the 1Password credentials link.
 5. For the **GCS Prefix Path**, enter `<firstname>_<lastname>_mdls`, again replacing the
    placeholders with your name.
 
@@ -143,11 +149,14 @@ use it in Part 4.
 
 Now we'll create a connector to sync data into our managed data lake in GCS.
 
-1. Navigate to the **Connections** tab.
+1. Navigate to the **Connections** tab. (You can ignore the paused
+   `fivetran_metadata_<group>` connection already listed — that is the automatic Fivetran
+   Platform connector.)
 2. Click **Add Connection**.
-3. Search for **Oracle** and click **Set up**.
-4. Select your destination (the one from Part 2). 
-   - **Make sure you don't use someone else's destination** — check that the name matches your **Fivetran Destination** field.
+3. Search for **Oracle**, hover over it and click **Set up**.
+4. If prompted to choose a destination, select the one from Part 2 (matching your
+   **Fivetran Destination** field); if you only have access to one destination, Fivetran
+   preselects it automatically.
 5. Select **Fivetran naming**. The name you provide in the **Destination schema prefix** field becomes the name of
    your connector. Use the format `<firstname>_<lastname>_oracle`.
 
@@ -160,7 +169,7 @@ Now we'll create a connector to sync data into our managed data lake in GCS.
 9. For **Update Method**, select **Fivetran Teleport Sync**.
    - *Context:* Oracle supports two incremental sync methods for new connections. **Binary Log Reader** reads the redo and archive logs directly and does not require primary keys. **Fivetran Teleport Sync** needs only a read-only SQL connection — it compares row hashes between syncs to detect changes, best suited to tables under 100 GB — so it requires no source-side configuration. The older **LogMiner** method has been sunset and is no longer available for new connections. We use Teleport in this lab because it works without any database changes.
 10. Click **Save & Test**.
-11. Confirm the TLS certificate when prompted.
+11. When prompted for the TLS certificate, select the certificate using its radio button, then click **Confirm**.
 12. Wait for the setup tests to complete, then click **Continue**.
 13. Fivetran now fetches all tables, schemas, and columns for the provided database.
 14. The Fivetran database user provided to you via 1Password has access to your lab's industry schema,
@@ -171,7 +180,7 @@ Now we'll create a connector to sync data into our managed data lake in GCS.
 15. Make sure the `<industry>` schema and all of its tables are selected.
 16. Click **Save & Continue**.
 17. For handling schema changes, select **Allow all**.
-18. Click **Start Initial Sync**.
+18. Click **Start Initial Sync** (if a Fivetran promo popover intercepts your first click, dismiss it and click **Start Initial Sync** again).
 19. Wait for the sync to complete.
 
 **Checkpoint:** The connection shows a completed initial sync of the `<industry>` schema.
@@ -218,15 +227,17 @@ credentials vended by the catalog, so no Snowflake external volume is required.
    - `OAUTH_CLIENT_ID`
    - `OAUTH_CLIENT_SECRET`
 
-   > **The client secret is displayed once.** Copy it somewhere safe now. Regenerating
-   > it immediately invalidates the old one and breaks any existing Snowflake catalog
-   > integration until you update it.
+   > **The client secret is displayed once.** Copy the whole statement right away. On a
+   > later visit, `OAUTH_CLIENT_SECRET` displays as `'********'` and running it fails with
+   > `unauthorized_client`. If you see asterisks, click **Regenerate client secret** and
+   > copy the new statement (regenerating immediately invalidates the old one and breaks
+   > any existing Snowflake catalog integration until you update it).
 
-### 4.2 Open a Snowflake worksheet
+### 4.2 Open a Snowflake SQL file
 
 1. Navigate to the provided Snowflake account.
-2. Click **Create** and select **SQL Worksheet**.
-3. Rename the worksheet so it's easy to find, using the format
+2. Click **Create → SQL file** (this opens an editor in **Workspaces**).
+3. Rename the file from its right-click menu so it's easy to find, using the format
    `<firstname>_<lastname>_mdls_hol`.
 
 ### 4.3 Create the catalog integration and linked database
@@ -253,7 +264,7 @@ CREATE OR REPLACE CATALOG INTEGRATION fivetran_catalog_renegade_kindle
     OAUTH_ALLOWED_SCOPES = ('PRINCIPAL_ROLE:ALL')
   )
   ENABLED = TRUE,
-  REFRESH_INTERVAL_SECONDS = 30; -- Configurable: adjust this value to control how often Snowflake refreshes the catalog integration
+  REFRESH_INTERVAL_SECONDS = 1800; -- Configurable: adjust this value to control how often Snowflake refreshes the catalog integration
 
 CREATE DATABASE catalog_db_renegade_kindle
   LINKED_CATALOG = (
@@ -269,7 +280,13 @@ CREATE DATABASE catalog_db_renegade_kindle
 > connector name.
 
 2. Execute the statement. A successful run returns a status message confirming the
-integration was created.
+   integration was created. Once your tables appear in section 4.4, delete the
+   `CREATE CATALOG INTEGRATION` statement from your SQL file (or replace
+   `OAUTH_CLIENT_SECRET` with a placeholder) so the secret is not left saved in clear text.
+
+> **Do not click Fix on errors.** If Snowflake's error panel offers a **Fix** button (the
+> AI assistant), don't use it or accept AI suggestions on this statement — it can rewrite
+> the SQL and alter your client secret.
 
 > **Two parameters people leave out.** `ACCESS_DELEGATION_MODE = VENDED_CREDENTIALS` is
 > what selects the vended-credentials path — without it you are configuring the
@@ -369,7 +386,7 @@ That difference is the whole reason the first approach is recommended.
 | GCS setup test fails on read/write access | You opened someone else's destination, or the bucket was mistyped | Check that the destination name matches your **Fivetran Destination** field and the bucket matches your 1Password link; if it still fails, ask the instructor to confirm your destination was given access to the lab bucket |
 | Catalog integration creation fails on auth | Client secret mistyped, or values copied from the wrong tab | Re-copy the whole generated statement from **Catalog integration → Snowflake**, not Base configuration; the secret displays once |
 | Snowflake asks for an external volume you never created | `ACCESS_DELEGATION_MODE = VENDED_CREDENTIALS` omitted from `REST_CONFIG` | Recreate the catalog integration with that parameter — it is what selects the vended-credentials path |
-| `SHOW ICEBERG TABLES` returns nothing | The initial sync hasn't finished, or the statement came from someone else's destination | Check the sync is complete (Part 3) and that you copied the statement from the destination in your **Fivetran Destination** field, wait for one refresh interval, then run it again |
+| `SHOW ICEBERG TABLES` returns nothing | The initial sync hasn't finished, or the statement came from someone else's destination | Check the sync is complete (Part 3) and that you copied the statement from the destination in your **Fivetran Destination** field, wait about a minute, then run it again |
 | Tables appear but a query returns no rows | Initial sync hadn't finished when the catalog last refreshed | Wait for one refresh interval (`REFRESH_INTERVAL_SECONDS` in your statement) and re-run |
 | `WAREHOUSE` parameter rejected | Snowflake warehouse name used instead of the Fivetran group ID | The `WAREHOUSE` field on the catalog integration takes your Fivetran **group ID** |
 | You see other participants' tables | The statement came from someone else's destination | Recreate the integration and database from the statement on your own destination's **Catalog integration → Snowflake** tab |

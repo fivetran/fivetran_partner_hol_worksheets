@@ -34,12 +34,12 @@ Allow about 90–120 minutes. Keep credentials in the credential forms, never in
 3. In **Connection details**, set **Database** to your provisioned development database ending in `_DEV`. Use **Key pair** authentication and enter your assigned username and private key directly from the 1Password credential link. Leave the passphrase blank unless one was explicitly provided.
 4. Set **Schema** to `dbt_<firstname>_<lastname>` and preserve the instructor-provided role and warehouse. Leave the target name at its default. Test and save; do not target the landing database or shared `LABSTUDIOS` database.
 5. If permissions or credentials are missing, have the instructor repair your provisioned access before continuing.
-6. Restart Studio if needed and confirm it is connected. Select the **`lab-work`** branch (**Change branch → `lab-work`**) and work on it throughout the exercise. If your instructor gives you a different branch, such as a personal branch `<firstname>_<lastname>_v2_migration`, use that one instead.
+6. Open the **⋯** menu at the bottom right and choose **Restart Studio** if needed (Studio's status bar can occasionally stay on **Disconnected** even when credentials work — if commands run normally in Part 4, you can ignore the badge). Select the **`lab-work`** branch (**Change branch → `lab-work`**) and work on it throughout the exercise. If your instructor gives you a different branch, such as a personal branch `<firstname>_<lastname>_v2_migration`, use that one instead.
 7. Open **dbt version → Personal version override → Set override**, select **v1 Latest**, and save/restart. Do not edit the shared Development environment. Confirm the actual runtime in command logs; UI wording can change.
 
 > **Checkpoint:** Studio connects to your assigned Snowflake target, your working branch (`lab-work` unless your instructor said otherwise) is selected and the runtime is confirmed.
 
-Under **Your profile → Credentials → this project → User development settings**, set your personal **dbt State** override to **Disabled** for the baseline. Save and restart Studio if prompted. Do not change the account-wide setting. Record the engine version from the first command log; a release-track label alone is not an exact version.
+Under **Your profile → Credentials → this project → User development settings**, set your personal **dbt State** override to **Disabled** for the baseline. Save, then open **⋯ → Restart Studio** if prompted. Do not change the account-wide setting. Record the engine version from the first command log; a release-track label alone is not an exact version.
 
 ## Part 2: Configure and inspect the source
 
@@ -253,12 +253,12 @@ dbt build --select stg_agriculture__coffee_prices
 ```
 
 3. Require a successful build in your development target, using the `_staging` schema/dataset suffix. If the source is missing or empty, check the Fivetran sync with your instructor before continuing.
-4. Open **Lineage** for the summary model and trace staging → fact → summary. The summary groups quotes by currency without multiplying or dropping observations.
+4. Open **Lineage** for the summary model and trace staging → fact → summary (if the default `2+...+2` selector stops before the source, enter `+mart_agriculture_review_summary` in the selector box and click **Update Graph**). The summary groups quotes by currency without multiplying or dropping observations.
 5. Continue to Part 4 to build the full project and record your v1 baseline.
 
 ## Part 4: Prove the v1 baseline
 
-1. Inspect the resolved targets before executing:
+1. Open the **Commands** tab in Studio's bottom panel (Studio may open on **dbt Wizard** by default) and inspect the resolved targets before executing:
 
 ```bash
 dbt ls --select +mart_agriculture_review_summary --resource-type model --output json --output-keys name database schema alias

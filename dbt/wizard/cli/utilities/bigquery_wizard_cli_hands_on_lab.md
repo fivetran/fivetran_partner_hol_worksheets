@@ -43,10 +43,11 @@ All of these are in the 1Password link your instructor provided.
    **Guacamole Password**.
 2. Click the **Terminal** icon on the bottom menu.
 
-   > **Tips:** In the workstation terminal, paste with **CTRL + SHIFT + V**. If text copied
-   > in your own browser pastes as nothing, press **CTRL + ALT + SHIFT** to open the
-   > Guacamole clipboard panel, paste the text into its box, close the panel and paste
-   > again in the terminal.
+   > **Tips:** In the workstation terminal, paste with **CTRL + SHIFT + V**. Guacamole's
+   > clipboard can occasionally paste empty or the previous item you copied — if that
+   > happens, press **CTRL + ALT + SHIFT** to open the Guacamole clipboard panel, paste the
+   > text into its box, close the panel and paste again in the terminal. If the browser
+   > session disconnects, click **Reconnect** (your terminal and files stay intact).
 
 3. Confirm the tools are there:
 
@@ -202,7 +203,7 @@ Use these files:
 
 - Build `fct_utilities_observations` at one row per `utl_records.record_id`. Use `ref('stg_utilities__utl_records')` and select the source key as `observation_id`.
 - Derive `group_key` from `service_territory`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
-- Calculate `metric_value` from `energy_consumption_kwh` using safe numeric conversion. Convert arithmetic inputs before calculating. Division by zero must produce null. This measures observed energy consumption in kWh.
+- Calculate `metric_value` from `energy_consumption_kwh` using safe numeric conversion. This measures observed energy consumption in kWh.
 - Preserve `synced_at`. Set `requires_review` to `metric_value >= review_threshold`, initially 50. Missing metrics and their flags stay null; never silently turn them into zero or false.
 - Build `mart_utilities_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
 - Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
