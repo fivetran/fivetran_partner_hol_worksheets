@@ -29,7 +29,7 @@ All of these are in the 1Password link your instructor provided.
 ### Workstation and dbt project
 
 - **Gateway URL**, **Guacamole Username** and **Guacamole Password** for your workstation.
-- **Git Clone Command** for your copy of the dbt project.
+- **Git Clone Command** for your copy of the dbt project. The command clones it into `~/lab-dbt`.
 
 ### Snowflake
 
@@ -68,7 +68,7 @@ All of these are in the 1Password link your instructor provided.
    ```bash
    cd ~
    <paste your Git Clone Command here>
-   cd ~/lab-dbt-*
+   cd ~/lab-dbt
    ```
 
 2. Work on your own branch, so `main` stays as the template left it:
