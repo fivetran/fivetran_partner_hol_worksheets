@@ -95,15 +95,87 @@ version: 2
 models:
   - name: sem_weather_station_days
     description: "One row per station and day. Semantic Layer input built from fct_weather_observations."
+    semantic_model:
+      enabled: true
+      name: station_days
+      description: "Daily weather observations synced by Fivetran, in degrees Celsius. Counts are station-days, not unique days."
+      agg_time_dimension: observation_date
     columns:
       - name: station_day_id
+        entity:
+          type: primary
+          name: station_day
         data_tests: [unique, not_null]
       - name: observation_date
         description: "Date of the observation. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: country
+        description: "Country of the station."
+        dimension:
+          type: categorical
+      - name: city
+        description: "City of the station."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for hot days: daily high at or above the review threshold (30 C)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: station_days
+        label: "Station-days"
+        description: "Number of station/day observations. Not unique days."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: station_days_with_high
+        label: "Station-days with a high"
+        description: "Observations with a daily high. Denominator for hot-day share."
+        type: simple
+        agg: count
+        expr: max_temperature_c
+      - name: average_daily_high
+        label: "Average daily high (C)"
+        description: "Average daily maximum temperature in Celsius."
+        type: simple
+        agg: average
+        expr: max_temperature_c
+      - name: hottest_temperature
+        label: "Hottest temperature (C)"
+        description: "Highest daily maximum in the period."
+        type: simple
+        agg: max
+        expr: max_temperature_c
+      - name: coldest_temperature
+        label: "Coldest temperature (C)"
+        description: "Lowest daily minimum in the period."
+        type: simple
+        agg: min
+        expr: min_temperature_c
+      - name: average_temperature
+        label: "Average temperature (C)"
+        description: "Average of daily average temperatures."
+        type: simple
+        agg: average
+        expr: avg_temperature_c
+      - name: average_wind_speed
+        label: "Average wind speed"
+        description: "Average daily wind speed in source units."
+        type: simple
+        agg: average
+        expr: wind_speed
+      - name: hot_days
+        label: "Hot station-days"
+        description: "Station-days with a high at or above the review threshold (30 C)."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -112,124 +184,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: station_days
-    description: "Daily weather observations synced by Fivetran, in degrees Celsius. Counts are station-days, not unique days."
-    model: ref('sem_weather_station_days')
-    defaults:
-      agg_time_dimension: observation_date
-    entities:
-      - name: station_day
-        type: primary
-        expr: station_day_id
-    dimensions:
-      - name: observation_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: country
-        type: categorical
-        description: "Country of the station."
-      - name: city
-        type: categorical
-        description: "City of the station."
-      - name: requires_review
-        type: categorical
-        description: "True for hot days: daily high at or above the review threshold (30 C)."
-    measures:
-      - name: station_day_count
-        agg: sum
-        expr: "1"
-      - name: tmax_count
-        agg: count
-        expr: max_temperature_c
-      - name: tmax_avg
-        agg: average
-        expr: max_temperature_c
-      - name: tmax_max
-        agg: max
-        expr: max_temperature_c
-      - name: tmin_min
-        agg: min
-        expr: min_temperature_c
-      - name: tavg_avg
-        agg: average
-        expr: avg_temperature_c
-      - name: wind_avg
-        agg: average
-        expr: wind_speed
-      - name: hot_day_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: station_days
-    label: "Station-days"
-    description: "Number of station/day observations. Not unique days."
-    type: simple
-    type_params:
-      measure: station_day_count
-  - name: station_days_with_high
-    label: "Station-days with a high"
-    description: "Observations with a daily high. Denominator for hot-day share."
-    type: simple
-    type_params:
-      measure: tmax_count
-  - name: average_daily_high
-    label: "Average daily high (C)"
-    description: "Average daily maximum temperature in Celsius."
-    type: simple
-    type_params:
-      measure: tmax_avg
-  - name: hottest_temperature
-    label: "Hottest temperature (C)"
-    description: "Highest daily maximum in the period."
-    type: simple
-    type_params:
-      measure: tmax_max
-  - name: coldest_temperature
-    label: "Coldest temperature (C)"
-    description: "Lowest daily minimum in the period."
-    type: simple
-    type_params:
-      measure: tmin_min
-  - name: average_temperature
-    label: "Average temperature (C)"
-    description: "Average of daily average temperatures."
-    type: simple
-    type_params:
-      measure: tavg_avg
-  - name: average_wind_speed
-    label: "Average wind speed"
-    description: "Average daily wind speed in source units."
-    type: simple
-    type_params:
-      measure: wind_avg
-  - name: hot_days
-    label: "Hot station-days"
-    description: "Station-days with a high at or above the review threshold (30 C)."
-    type: simple
-    type_params:
-      measure: hot_day_count
   - name: hot_day_share
     label: "Hot-day share"
     description: "Hot station-days divided by station-days with a high."
     type: ratio
-    type_params:
-      numerator: hot_days
-      denominator: station_days_with_high
+    numerator: hot_days
+    denominator: station_days_with_high
   - name: hot_days_vs_prior_year
     label: "Hot station-days, change vs prior year"
     description: "Hot station-days minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: hot_days
-          alias: current_period
-        - name: hot_days
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: hot_days
+        alias: current_period
+      - name: hot_days
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_heat_review
@@ -240,6 +212,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('station_day__country')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_weather__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `station_day__country`, `station_day__city`. `metric_time` is the shared time axis, backed by `observation_date`.
@@ -273,7 +247,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_weather_station_days`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_weather_station_days`.
 
 4. Query a metric in development:
 
@@ -376,7 +350,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Studio started before your credential was saved | **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_weather_station_days` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_weather_station_days` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_weather__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `observation_date` is null for those rows, or the time spine doesn't cover the dates | Check the `observation_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

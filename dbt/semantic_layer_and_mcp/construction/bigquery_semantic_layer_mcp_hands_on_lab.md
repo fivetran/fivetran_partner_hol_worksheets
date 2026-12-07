@@ -97,15 +97,95 @@ version: 2
 models:
   - name: sem_construction_task_observations
     description: "One row per construction task/resource observation. Semantic Layer input built from fct_construction_observations."
+    semantic_model:
+      enabled: true
+      name: task_observations
+      description: "Construction task and resource observations synced by Fivetran. Risk scores are source-supplied, not a safety rating."
+      agg_time_dimension: observation_date
     columns:
       - name: task_observation_id
+        entity:
+          type: primary
+          name: task_observation
         data_tests: [unique, not_null]
       - name: observation_date
         description: "Date of the task observation. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: task_status
+        description: "Task status from the schedule. 'Unknown' when empty."
+        dimension:
+          type: categorical
+      - name: weather_condition
+        description: "Weather recorded with the observation."
+        dimension:
+          type: categorical
+      - name: resource_type
+        description: "Type of resource assigned to the task."
+        dimension:
+          type: categorical
+      - name: project_name
+        description: "Project the task belongs to."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True when the risk score is at or above the review threshold (70)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: task_observations
+        label: "Task observations"
+        description: "Number of task/resource observations. Not distinct projects or tasks."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: scored_observations
+        label: "Scored observations"
+        description: "Observations with a risk score. Denominator for high-risk share."
+        type: simple
+        agg: count
+        expr: risk_score
+      - name: projects
+        label: "Projects"
+        description: "Distinct projects with at least one observation."
+        type: simple
+        agg: count_distinct
+        expr: project_id
+      - name: average_risk_score
+        label: "Average risk score"
+        description: "Unweighted average of observation risk scores."
+        type: simple
+        agg: average
+        expr: risk_score
+      - name: highest_risk_score
+        label: "Highest risk score"
+        description: "Highest risk score observed in the period."
+        type: simple
+        agg: max
+        expr: risk_score
+      - name: average_percent_complete
+        label: "Average percent complete"
+        description: "Unweighted average of task percent complete."
+        type: simple
+        agg: average
+        expr: percent_complete
+      - name: average_resource_cost_per_hour
+        label: "Average resource cost per hour"
+        description: "Unweighted average hourly resource cost. Not a project cost."
+        type: simple
+        agg: average
+        expr: resource_cost_per_hour
+      - name: high_risk_observations
+        label: "High-risk observations"
+        description: "Observations with a risk score at or above the review threshold (70). An illustrative flag, not a safety finding."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -114,130 +194,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: task_observations
-    description: "Construction task and resource observations synced by Fivetran. Risk scores are source-supplied, not a safety rating."
-    model: ref('sem_construction_task_observations')
-    defaults:
-      agg_time_dimension: observation_date
-    entities:
-      - name: task_observation
-        type: primary
-        expr: task_observation_id
-    dimensions:
-      - name: observation_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: task_status
-        type: categorical
-        description: "Task status from the schedule. 'Unknown' when empty."
-      - name: weather_condition
-        type: categorical
-        description: "Weather recorded with the observation."
-      - name: resource_type
-        type: categorical
-        description: "Type of resource assigned to the task."
-      - name: project_name
-        type: categorical
-        description: "Project the task belongs to."
-      - name: requires_review
-        type: categorical
-        description: "True when the risk score is at or above the review threshold (70)."
-    measures:
-      - name: observation_count
-        agg: sum
-        expr: "1"
-      - name: scored_count
-        agg: count
-        expr: risk_score
-      - name: project_count
-        agg: count_distinct
-        expr: project_id
-      - name: risk_score_avg
-        agg: average
-        expr: risk_score
-      - name: risk_score_max
-        agg: max
-        expr: risk_score
-      - name: percent_complete_avg
-        agg: average
-        expr: percent_complete
-      - name: cost_per_hour_avg
-        agg: average
-        expr: resource_cost_per_hour
-      - name: high_risk_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: task_observations
-    label: "Task observations"
-    description: "Number of task/resource observations. Not distinct projects or tasks."
-    type: simple
-    type_params:
-      measure: observation_count
-  - name: scored_observations
-    label: "Scored observations"
-    description: "Observations with a risk score. Denominator for high-risk share."
-    type: simple
-    type_params:
-      measure: scored_count
-  - name: projects
-    label: "Projects"
-    description: "Distinct projects with at least one observation."
-    type: simple
-    type_params:
-      measure: project_count
-  - name: average_risk_score
-    label: "Average risk score"
-    description: "Unweighted average of observation risk scores."
-    type: simple
-    type_params:
-      measure: risk_score_avg
-  - name: highest_risk_score
-    label: "Highest risk score"
-    description: "Highest risk score observed in the period."
-    type: simple
-    type_params:
-      measure: risk_score_max
-  - name: average_percent_complete
-    label: "Average percent complete"
-    description: "Unweighted average of task percent complete."
-    type: simple
-    type_params:
-      measure: percent_complete_avg
-  - name: average_resource_cost_per_hour
-    label: "Average resource cost per hour"
-    description: "Unweighted average hourly resource cost. Not a project cost."
-    type: simple
-    type_params:
-      measure: cost_per_hour_avg
-  - name: high_risk_observations
-    label: "High-risk observations"
-    description: "Observations with a risk score at or above the review threshold (70). An illustrative flag, not a safety finding."
-    type: simple
-    type_params:
-      measure: high_risk_count
   - name: high_risk_share
     label: "High-risk share"
     description: "High-risk observations divided by scored observations."
     type: ratio
-    type_params:
-      numerator: high_risk_observations
-      denominator: scored_observations
+    numerator: high_risk_observations
+    denominator: scored_observations
   - name: high_risk_observations_vs_prior_year
     label: "High-risk observations, change vs prior year"
     description: "High-risk observations minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: high_risk_observations
-          alias: current_period
-        - name: high_risk_observations
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: high_risk_observations
+        alias: current_period
+      - name: high_risk_observations
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_risk_review
@@ -248,6 +222,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('task_observation__task_status')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_construction__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `task_observation__task_status`, `task_observation__weather_condition`. `metric_time` is the shared time axis, backed by `observation_date`.
@@ -281,7 +257,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_construction_task_observations`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_construction_task_observations`.
 
 4. Query a metric in development:
 
@@ -384,7 +360,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Your personal BigQuery credentials aren't saved, or Studio started before they were | Save them (edition Part 1), then **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_construction_task_observations` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_construction_task_observations` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_construction__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `observation_date` is null for those rows, or the time spine doesn't cover the dates | Check the `observation_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

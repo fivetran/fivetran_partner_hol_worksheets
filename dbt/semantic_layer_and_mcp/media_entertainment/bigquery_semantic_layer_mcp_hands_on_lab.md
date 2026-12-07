@@ -94,15 +94,83 @@ version: 2
 models:
   - name: sem_media_entertainment_titles
     description: "One row per catalog title. Semantic Layer input built from fct_media_entertainment_observations."
+    semantic_model:
+      enabled: true
+      name: titles
+      description: "Catalog titles synced by Fivetran. This is catalog composition, not audience demand, popularity or revenue."
+      agg_time_dimension: added_date
     columns:
       - name: title_id
+        entity:
+          type: primary
+          name: title
         data_tests: [unique, not_null]
       - name: added_date
         description: "Date the title was added to the catalog (date_added). Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: title_type
+        description: "Movie or TV Show."
+        dimension:
+          type: categorical
+      - name: rating
+        description: "Content rating."
+        dimension:
+          type: categorical
+      - name: primary_country
+        description: "First country listed for the title."
+        dimension:
+          type: categorical
+      - name: release_decade
+        description: "Decade of release, for example 1990s."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for older titles: released before the review threshold year (2000)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: titles
+        label: "Titles"
+        description: "Number of catalog titles. Grouped by metric_time, the number added in each period."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: titles_with_release_year
+        label: "Titles with a release year"
+        description: "Titles with a release year. Denominator for older-title share."
+        type: simple
+        agg: count
+        expr: release_year
+      - name: average_release_year
+        label: "Average release year"
+        description: "Average release year of the titles."
+        type: simple
+        agg: average
+        expr: release_year
+      - name: oldest_release_year
+        label: "Oldest release year"
+        description: "Earliest release year among the titles."
+        type: simple
+        agg: min
+        expr: release_year
+      - name: newest_release_year
+        label: "Newest release year"
+        description: "Latest release year among the titles."
+        type: simple
+        agg: max
+        expr: release_year
+      - name: older_titles
+        label: "Older titles"
+        description: "Titles released before the review threshold year (2000)."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -111,112 +179,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: titles
-    description: "Catalog titles synced by Fivetran. This is catalog composition, not audience demand, popularity or revenue."
-    model: ref('sem_media_entertainment_titles')
-    defaults:
-      agg_time_dimension: added_date
-    entities:
-      - name: title
-        type: primary
-        expr: title_id
-    dimensions:
-      - name: added_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: title_type
-        type: categorical
-        description: "Movie or TV Show."
-      - name: rating
-        type: categorical
-        description: "Content rating."
-      - name: primary_country
-        type: categorical
-        description: "First country listed for the title."
-      - name: release_decade
-        type: categorical
-        description: "Decade of release, for example 1990s."
-      - name: requires_review
-        type: categorical
-        description: "True for older titles: released before the review threshold year (2000)."
-    measures:
-      - name: title_count
-        agg: sum
-        expr: "1"
-      - name: dated_count
-        agg: count
-        expr: release_year
-      - name: release_year_avg
-        agg: average
-        expr: release_year
-      - name: release_year_min
-        agg: min
-        expr: release_year
-      - name: release_year_max
-        agg: max
-        expr: release_year
-      - name: older_title_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: titles
-    label: "Titles"
-    description: "Number of catalog titles. Grouped by metric_time, the number added in each period."
-    type: simple
-    type_params:
-      measure: title_count
-  - name: titles_with_release_year
-    label: "Titles with a release year"
-    description: "Titles with a release year. Denominator for older-title share."
-    type: simple
-    type_params:
-      measure: dated_count
-  - name: average_release_year
-    label: "Average release year"
-    description: "Average release year of the titles."
-    type: simple
-    type_params:
-      measure: release_year_avg
-  - name: oldest_release_year
-    label: "Oldest release year"
-    description: "Earliest release year among the titles."
-    type: simple
-    type_params:
-      measure: release_year_min
-  - name: newest_release_year
-    label: "Newest release year"
-    description: "Latest release year among the titles."
-    type: simple
-    type_params:
-      measure: release_year_max
-  - name: older_titles
-    label: "Older titles"
-    description: "Titles released before the review threshold year (2000)."
-    type: simple
-    type_params:
-      measure: older_title_count
   - name: older_title_share
     label: "Older-title share"
     description: "Older titles divided by titles with a release year."
     type: ratio
-    type_params:
-      numerator: older_titles
-      denominator: titles_with_release_year
+    numerator: older_titles
+    denominator: titles_with_release_year
   - name: titles_vs_prior_year
     label: "Titles added, change vs prior year"
     description: "Titles added minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: titles
-          alias: current_period
-        - name: titles
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: titles
+        alias: current_period
+      - name: titles
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_catalog_additions
@@ -227,6 +207,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('title__title_type')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_media_entertainment__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `title__title_type`, `title__rating`. `metric_time` is the shared time axis, backed by `added_date`.
@@ -260,7 +242,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_media_entertainment_titles`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_media_entertainment_titles`.
 
 4. Query a metric in development:
 
@@ -363,7 +345,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Your personal BigQuery credentials aren't saved, or Studio started before they were | Save them (edition Part 1), then **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_media_entertainment_titles` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_media_entertainment_titles` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_media_entertainment__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `added_date` is null for those rows, or the time spine doesn't cover the dates | Check the `added_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

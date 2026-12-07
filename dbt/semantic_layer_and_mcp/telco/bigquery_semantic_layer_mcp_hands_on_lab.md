@@ -96,15 +96,85 @@ version: 2
 models:
   - name: sem_telco_customer_records
     description: "One row per customer record. Semantic Layer input built from fct_telco_observations."
+    semantic_model:
+      enabled: true
+      name: customer_records
+      description: "Customer records synced by Fivetran. Churn risk is source-supplied; a prioritization flag is not a validated churn prediction."
+      agg_time_dimension: interaction_date
     columns:
       - name: customer_record_id
+        entity:
+          type: primary
+          name: customer_record
         data_tests: [unique, not_null]
       - name: interaction_date
         description: "Date of the customer's last interaction. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: customer_tier
+        description: "Customer tier."
+        dimension:
+          type: categorical
+      - name: payment_status
+        description: "Payment status."
+        dimension:
+          type: categorical
+      - name: retention_campaign_active
+        description: "True when a retention campaign is active for the customer."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for high churn risk: probability at or above the review threshold (0.5)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: customer_records
+        label: "Customer records"
+        description: "Number of customer records. Not distinct customers."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: scored_records
+        label: "Scored records"
+        description: "Records with a churn-risk probability. Denominator for high-churn-risk share."
+        type: simple
+        agg: count
+        expr: churn_risk
+      - name: customers
+        label: "Customers"
+        description: "Distinct customers with at least one record."
+        type: simple
+        agg: count_distinct
+        expr: customer_id
+      - name: average_churn_risk
+        label: "Average churn risk"
+        description: "Unweighted average churn-risk probability (0-1)."
+        type: simple
+        agg: average
+        expr: churn_risk
+      - name: average_service_quality
+        label: "Average service quality score"
+        description: "Unweighted average service quality score."
+        type: simple
+        agg: average
+        expr: service_quality_score
+      - name: support_tickets
+        label: "Support tickets"
+        description: "Sum of support tickets on the records."
+        type: simple
+        agg: sum
+        expr: support_tickets
+      - name: high_churn_risk_records
+        label: "High-churn-risk records"
+        description: "Records with a churn-risk probability at or above the review threshold (0.5). A prioritization flag, not a prediction."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -113,118 +183,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: customer_records
-    description: "Customer records synced by Fivetran. Churn risk is source-supplied; a prioritization flag is not a validated churn prediction."
-    model: ref('sem_telco_customer_records')
-    defaults:
-      agg_time_dimension: interaction_date
-    entities:
-      - name: customer_record
-        type: primary
-        expr: customer_record_id
-    dimensions:
-      - name: interaction_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: customer_tier
-        type: categorical
-        description: "Customer tier."
-      - name: payment_status
-        type: categorical
-        description: "Payment status."
-      - name: retention_campaign_active
-        type: categorical
-        description: "True when a retention campaign is active for the customer."
-      - name: requires_review
-        type: categorical
-        description: "True for high churn risk: probability at or above the review threshold (0.5)."
-    measures:
-      - name: record_count
-        agg: sum
-        expr: "1"
-      - name: scored_count
-        agg: count
-        expr: churn_risk
-      - name: customer_count
-        agg: count_distinct
-        expr: customer_id
-      - name: churn_risk_avg
-        agg: average
-        expr: churn_risk
-      - name: service_quality_avg
-        agg: average
-        expr: service_quality_score
-      - name: support_tickets_sum
-        agg: sum
-        expr: support_tickets
-      - name: high_risk_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: customer_records
-    label: "Customer records"
-    description: "Number of customer records. Not distinct customers."
-    type: simple
-    type_params:
-      measure: record_count
-  - name: scored_records
-    label: "Scored records"
-    description: "Records with a churn-risk probability. Denominator for high-churn-risk share."
-    type: simple
-    type_params:
-      measure: scored_count
-  - name: customers
-    label: "Customers"
-    description: "Distinct customers with at least one record."
-    type: simple
-    type_params:
-      measure: customer_count
-  - name: average_churn_risk
-    label: "Average churn risk"
-    description: "Unweighted average churn-risk probability (0-1)."
-    type: simple
-    type_params:
-      measure: churn_risk_avg
-  - name: average_service_quality
-    label: "Average service quality score"
-    description: "Unweighted average service quality score."
-    type: simple
-    type_params:
-      measure: service_quality_avg
-  - name: support_tickets
-    label: "Support tickets"
-    description: "Sum of support tickets on the records."
-    type: simple
-    type_params:
-      measure: support_tickets_sum
-  - name: high_churn_risk_records
-    label: "High-churn-risk records"
-    description: "Records with a churn-risk probability at or above the review threshold (0.5). A prioritization flag, not a prediction."
-    type: simple
-    type_params:
-      measure: high_risk_count
   - name: high_churn_risk_share
     label: "High-churn-risk share"
     description: "High-churn-risk records divided by scored records."
     type: ratio
-    type_params:
-      numerator: high_churn_risk_records
-      denominator: scored_records
+    numerator: high_churn_risk_records
+    denominator: scored_records
   - name: high_churn_risk_records_vs_prior_year
     label: "High-churn-risk records, change vs prior year"
     description: "High-churn-risk records minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: high_churn_risk_records
-          alias: current_period
-        - name: high_churn_risk_records
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: high_churn_risk_records
+        alias: current_period
+      - name: high_churn_risk_records
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_churn_review
@@ -235,6 +211,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('customer_record__customer_tier')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_telco__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `customer_record__customer_tier`, `customer_record__payment_status`. `metric_time` is the shared time axis, backed by `interaction_date`.
@@ -268,7 +246,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_telco_customer_records`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_telco_customer_records`.
 
 4. Query a metric in development:
 
@@ -371,7 +349,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Your personal BigQuery credentials aren't saved, or Studio started before they were | Save them (edition Part 1), then **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_telco_customer_records` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_telco_customer_records` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_telco__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `interaction_date` is null for those rows, or the time spine doesn't cover the dates | Check the `interaction_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

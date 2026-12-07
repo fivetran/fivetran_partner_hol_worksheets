@@ -97,15 +97,95 @@ version: 2
 models:
   - name: sem_utilities_meter_readings
     description: "One row per meter reading. Semantic Layer input built from fct_utilities_observations."
+    semantic_model:
+      enabled: true
+      name: meter_readings
+      description: "Meter readings synced by Fivetran. Counts are readings, not unique customers; no anomaly or demand forecast is inferred."
+      agg_time_dimension: reading_date
     columns:
       - name: meter_reading_id
+        entity:
+          type: primary
+          name: meter_reading
         data_tests: [unique, not_null]
       - name: reading_date
         description: "Date of the meter reading. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: customer_type
+        description: "Customer type."
+        dimension:
+          type: categorical
+      - name: weather_condition
+        description: "Weather at the time of the reading."
+        dimension:
+          type: categorical
+      - name: service_territory
+        description: "Service territory."
+        dimension:
+          type: categorical
+      - name: rate_schedule
+        description: "Rate schedule."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for high consumption: at or above the review threshold (50 kWh)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: meter_readings
+        label: "Meter readings"
+        description: "Number of meter readings. Not distinct customers."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: readings_with_consumption
+        label: "Readings with consumption"
+        description: "Readings with a consumption value. Denominator for high-consumption share."
+        type: simple
+        agg: count
+        expr: consumption_kwh
+      - name: meters
+        label: "Meters"
+        description: "Distinct meters with at least one reading."
+        type: simple
+        agg: count_distinct
+        expr: meter_id
+      - name: total_consumption_kwh
+        label: "Total consumption (kWh)"
+        description: "Sum of energy consumption in kWh."
+        type: simple
+        agg: sum
+        expr: consumption_kwh
+      - name: average_consumption_kwh
+        label: "Average consumption per reading (kWh)"
+        description: "Average consumption per reading in kWh."
+        type: simple
+        agg: average
+        expr: consumption_kwh
+      - name: peak_demand_kw
+        label: "Peak demand (kW)"
+        description: "Highest peak demand recorded in the period."
+        type: simple
+        agg: max
+        expr: peak_demand_kw
+      - name: outage_events
+        label: "Outage events"
+        description: "Sum of outage events on the readings."
+        type: simple
+        agg: sum
+        expr: outage_events
+      - name: high_consumption_readings
+        label: "High-consumption readings"
+        description: "Readings at or above the review threshold (50 kWh). An illustrative flag, not an anomaly finding."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -114,130 +194,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: meter_readings
-    description: "Meter readings synced by Fivetran. Counts are readings, not unique customers; no anomaly or demand forecast is inferred."
-    model: ref('sem_utilities_meter_readings')
-    defaults:
-      agg_time_dimension: reading_date
-    entities:
-      - name: meter_reading
-        type: primary
-        expr: meter_reading_id
-    dimensions:
-      - name: reading_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: customer_type
-        type: categorical
-        description: "Customer type."
-      - name: weather_condition
-        type: categorical
-        description: "Weather at the time of the reading."
-      - name: service_territory
-        type: categorical
-        description: "Service territory."
-      - name: rate_schedule
-        type: categorical
-        description: "Rate schedule."
-      - name: requires_review
-        type: categorical
-        description: "True for high consumption: at or above the review threshold (50 kWh)."
-    measures:
-      - name: reading_count
-        agg: sum
-        expr: "1"
-      - name: kwh_count
-        agg: count
-        expr: consumption_kwh
-      - name: meter_count
-        agg: count_distinct
-        expr: meter_id
-      - name: kwh_sum
-        agg: sum
-        expr: consumption_kwh
-      - name: kwh_avg
-        agg: average
-        expr: consumption_kwh
-      - name: peak_demand_max
-        agg: max
-        expr: peak_demand_kw
-      - name: outage_sum
-        agg: sum
-        expr: outage_events
-      - name: high_consumption_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: meter_readings
-    label: "Meter readings"
-    description: "Number of meter readings. Not distinct customers."
-    type: simple
-    type_params:
-      measure: reading_count
-  - name: readings_with_consumption
-    label: "Readings with consumption"
-    description: "Readings with a consumption value. Denominator for high-consumption share."
-    type: simple
-    type_params:
-      measure: kwh_count
-  - name: meters
-    label: "Meters"
-    description: "Distinct meters with at least one reading."
-    type: simple
-    type_params:
-      measure: meter_count
-  - name: total_consumption_kwh
-    label: "Total consumption (kWh)"
-    description: "Sum of energy consumption in kWh."
-    type: simple
-    type_params:
-      measure: kwh_sum
-  - name: average_consumption_kwh
-    label: "Average consumption per reading (kWh)"
-    description: "Average consumption per reading in kWh."
-    type: simple
-    type_params:
-      measure: kwh_avg
-  - name: peak_demand_kw
-    label: "Peak demand (kW)"
-    description: "Highest peak demand recorded in the period."
-    type: simple
-    type_params:
-      measure: peak_demand_max
-  - name: outage_events
-    label: "Outage events"
-    description: "Sum of outage events on the readings."
-    type: simple
-    type_params:
-      measure: outage_sum
-  - name: high_consumption_readings
-    label: "High-consumption readings"
-    description: "Readings at or above the review threshold (50 kWh). An illustrative flag, not an anomaly finding."
-    type: simple
-    type_params:
-      measure: high_consumption_count
   - name: high_consumption_share
     label: "High-consumption share"
     description: "High-consumption readings divided by readings with consumption."
     type: ratio
-    type_params:
-      numerator: high_consumption_readings
-      denominator: readings_with_consumption
+    numerator: high_consumption_readings
+    denominator: readings_with_consumption
   - name: total_consumption_kwh_vs_prior_year
     label: "Total consumption, change vs prior year"
     description: "Total consumption minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: total_consumption_kwh
-          alias: current_period
-        - name: total_consumption_kwh
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: total_consumption_kwh
+        alias: current_period
+      - name: total_consumption_kwh
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_consumption_review
@@ -248,6 +222,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('meter_reading__customer_type')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_utilities__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `meter_reading__customer_type`, `meter_reading__weather_condition`. `metric_time` is the shared time axis, backed by `reading_date`.
@@ -281,7 +257,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_utilities_meter_readings`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_utilities_meter_readings`.
 
 4. Query a metric in development:
 
@@ -384,7 +360,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Your personal BigQuery credentials aren't saved, or Studio started before they were | Save them (edition Part 1), then **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_utilities_meter_readings` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_utilities_meter_readings` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_utilities__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `reading_date` is null for those rows, or the time spine doesn't cover the dates | Check the `reading_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

@@ -96,15 +96,89 @@ version: 2
 models:
   - name: sem_manufacturing_material_selections
     description: "One row per material selection record. Semantic Layer input built from fct_manufacturing_observations."
+    semantic_model:
+      enabled: true
+      name: material_selections
+      description: "Material selection records synced by Fivetran. Waste is in source units, which are not defined as kilograms."
+      agg_time_dimension: selection_date
     columns:
       - name: material_selection_id
+        entity:
+          type: primary
+          name: material_selection
         data_tests: [unique, not_null]
       - name: selection_date
         description: "Date the material was selected. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: product_lifecycle_stage
+        description: "Lifecycle stage of the product."
+        dimension:
+          type: categorical
+      - name: designer_skill_level
+        description: "Skill level of the designer."
+        dimension:
+          type: categorical
+      - name: cad_system
+        description: "CAD system used."
+        dimension:
+          type: categorical
+      - name: material_name
+        description: "Material selected."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for high waste: waste at or above the review threshold (5 source units)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: material_selections
+        label: "Material selections"
+        description: "Number of material selection records."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: selections_with_waste
+        label: "Selections with a waste value"
+        description: "Selections with a waste value. Denominator for high-waste share."
+        type: simple
+        agg: count
+        expr: material_waste
+      - name: average_material_waste
+        label: "Average material waste"
+        description: "Average material waste in source units (not kilograms)."
+        type: simple
+        agg: average
+        expr: material_waste
+      - name: highest_material_waste
+        label: "Highest material waste"
+        description: "Highest material waste in source units."
+        type: simple
+        agg: max
+        expr: material_waste
+      - name: average_material_cost
+        label: "Average material cost"
+        description: "Average material cost per selection."
+        type: simple
+        agg: average
+        expr: material_cost
+      - name: total_cost_savings
+        label: "Total cost savings"
+        description: "Sum of source-reported cost savings."
+        type: simple
+        agg: sum
+        expr: cost_savings
+      - name: high_waste_selections
+        label: "High-waste selections"
+        description: "Selections with waste at or above the review threshold (5 source units)."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -113,121 +187,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: material_selections
-    description: "Material selection records synced by Fivetran. Waste is in source units, which are not defined as kilograms."
-    model: ref('sem_manufacturing_material_selections')
-    defaults:
-      agg_time_dimension: selection_date
-    entities:
-      - name: material_selection
-        type: primary
-        expr: material_selection_id
-    dimensions:
-      - name: selection_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: product_lifecycle_stage
-        type: categorical
-        description: "Lifecycle stage of the product."
-      - name: designer_skill_level
-        type: categorical
-        description: "Skill level of the designer."
-      - name: cad_system
-        type: categorical
-        description: "CAD system used."
-      - name: material_name
-        type: categorical
-        description: "Material selected."
-      - name: requires_review
-        type: categorical
-        description: "True for high waste: waste at or above the review threshold (5 source units)."
-    measures:
-      - name: selection_count
-        agg: sum
-        expr: "1"
-      - name: waste_count
-        agg: count
-        expr: material_waste
-      - name: waste_avg
-        agg: average
-        expr: material_waste
-      - name: waste_max
-        agg: max
-        expr: material_waste
-      - name: material_cost_avg
-        agg: average
-        expr: material_cost
-      - name: cost_savings_sum
-        agg: sum
-        expr: cost_savings
-      - name: high_waste_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: material_selections
-    label: "Material selections"
-    description: "Number of material selection records."
-    type: simple
-    type_params:
-      measure: selection_count
-  - name: selections_with_waste
-    label: "Selections with a waste value"
-    description: "Selections with a waste value. Denominator for high-waste share."
-    type: simple
-    type_params:
-      measure: waste_count
-  - name: average_material_waste
-    label: "Average material waste"
-    description: "Average material waste in source units (not kilograms)."
-    type: simple
-    type_params:
-      measure: waste_avg
-  - name: highest_material_waste
-    label: "Highest material waste"
-    description: "Highest material waste in source units."
-    type: simple
-    type_params:
-      measure: waste_max
-  - name: average_material_cost
-    label: "Average material cost"
-    description: "Average material cost per selection."
-    type: simple
-    type_params:
-      measure: material_cost_avg
-  - name: total_cost_savings
-    label: "Total cost savings"
-    description: "Sum of source-reported cost savings."
-    type: simple
-    type_params:
-      measure: cost_savings_sum
-  - name: high_waste_selections
-    label: "High-waste selections"
-    description: "Selections with waste at or above the review threshold (5 source units)."
-    type: simple
-    type_params:
-      measure: high_waste_count
   - name: high_waste_share
     label: "High-waste share"
     description: "High-waste selections divided by selections with a waste value."
     type: ratio
-    type_params:
-      numerator: high_waste_selections
-      denominator: selections_with_waste
+    numerator: high_waste_selections
+    denominator: selections_with_waste
   - name: high_waste_selections_vs_prior_year
     label: "High-waste selections, change vs prior year"
     description: "High-waste selections minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: high_waste_selections
-          alias: current_period
-        - name: high_waste_selections
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: high_waste_selections
+        alias: current_period
+      - name: high_waste_selections
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_waste_review
@@ -238,6 +215,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('material_selection__product_lifecycle_stage')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_manufacturing__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `material_selection__product_lifecycle_stage`, `material_selection__designer_skill_level`. `metric_time` is the shared time axis, backed by `selection_date`.
@@ -271,7 +250,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_manufacturing_material_selections`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_manufacturing_material_selections`.
 
 4. Query a metric in development:
 
@@ -374,7 +353,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Your personal BigQuery credentials aren't saved, or Studio started before they were | Save them (edition Part 1), then **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_manufacturing_material_selections` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_manufacturing_material_selections` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_manufacturing__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `selection_date` is null for those rows, or the time spine doesn't cover the dates | Check the `selection_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

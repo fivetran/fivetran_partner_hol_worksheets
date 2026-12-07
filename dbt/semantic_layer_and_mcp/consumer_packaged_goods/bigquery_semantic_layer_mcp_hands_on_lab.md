@@ -96,15 +96,89 @@ version: 2
 models:
   - name: sem_consumer_packaged_goods_order_lines
     description: "One row per order/product record. Semantic Layer input built from fct_consumer_packaged_goods_observations."
+    semantic_model:
+      enabled: true
+      name: order_lines
+      description: "Order/product records synced by Fivetran. Records are observations, not distinct products or orders."
+      agg_time_dimension: order_date
     columns:
       - name: order_line_id
+        entity:
+          type: primary
+          name: order_line
         data_tests: [unique, not_null]
       - name: order_date
         description: "Date of the order line. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: product_category
+        description: "Product category."
+        dimension:
+          type: categorical
+      - name: customer_segment
+        description: "Customer segment on the order."
+        dimension:
+          type: categorical
+      - name: product_subcategory
+        description: "Product subcategory."
+        dimension:
+          type: categorical
+      - name: order_status
+        description: "Order status."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True when the stockout rate is at or above the review threshold (0.1)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: order_records
+        label: "Order records"
+        description: "Number of order/product records. Not distinct orders or products."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: records_with_stockout_rate
+        label: "Records with a stockout rate"
+        description: "Records that have a stockout rate. Denominator for high-stockout share."
+        type: simple
+        agg: count
+        expr: stockout_rate
+      - name: average_stockout_rate
+        label: "Average stockout rate"
+        description: "Unweighted average of record stockout rates (0-1)."
+        type: simple
+        agg: average
+        expr: stockout_rate
+      - name: highest_stockout_rate
+        label: "Highest stockout rate"
+        description: "Highest stockout rate in the period."
+        type: simple
+        agg: max
+        expr: stockout_rate
+      - name: average_overstock_rate
+        label: "Average overstock rate"
+        description: "Unweighted average of record overstock rates (0-1)."
+        type: simple
+        agg: average
+        expr: overstock_rate
+      - name: average_order_total
+        label: "Average order total"
+        description: "Average order total per record. An order can appear on several records, so this is not revenue."
+        type: simple
+        agg: average
+        expr: order_total
+      - name: high_stockout_records
+        label: "High-stockout records"
+        description: "Records with a stockout rate at or above the review threshold (0.1). An illustrative flag."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -113,121 +187,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: order_lines
-    description: "Order/product records synced by Fivetran. Records are observations, not distinct products or orders."
-    model: ref('sem_consumer_packaged_goods_order_lines')
-    defaults:
-      agg_time_dimension: order_date
-    entities:
-      - name: order_line
-        type: primary
-        expr: order_line_id
-    dimensions:
-      - name: order_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: product_category
-        type: categorical
-        description: "Product category."
-      - name: customer_segment
-        type: categorical
-        description: "Customer segment on the order."
-      - name: product_subcategory
-        type: categorical
-        description: "Product subcategory."
-      - name: order_status
-        type: categorical
-        description: "Order status."
-      - name: requires_review
-        type: categorical
-        description: "True when the stockout rate is at or above the review threshold (0.1)."
-    measures:
-      - name: record_count
-        agg: sum
-        expr: "1"
-      - name: rated_count
-        agg: count
-        expr: stockout_rate
-      - name: stockout_rate_avg
-        agg: average
-        expr: stockout_rate
-      - name: stockout_rate_max
-        agg: max
-        expr: stockout_rate
-      - name: overstock_rate_avg
-        agg: average
-        expr: overstock_rate
-      - name: order_total_avg
-        agg: average
-        expr: order_total
-      - name: high_stockout_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: order_records
-    label: "Order records"
-    description: "Number of order/product records. Not distinct orders or products."
-    type: simple
-    type_params:
-      measure: record_count
-  - name: records_with_stockout_rate
-    label: "Records with a stockout rate"
-    description: "Records that have a stockout rate. Denominator for high-stockout share."
-    type: simple
-    type_params:
-      measure: rated_count
-  - name: average_stockout_rate
-    label: "Average stockout rate"
-    description: "Unweighted average of record stockout rates (0-1)."
-    type: simple
-    type_params:
-      measure: stockout_rate_avg
-  - name: highest_stockout_rate
-    label: "Highest stockout rate"
-    description: "Highest stockout rate in the period."
-    type: simple
-    type_params:
-      measure: stockout_rate_max
-  - name: average_overstock_rate
-    label: "Average overstock rate"
-    description: "Unweighted average of record overstock rates (0-1)."
-    type: simple
-    type_params:
-      measure: overstock_rate_avg
-  - name: average_order_total
-    label: "Average order total"
-    description: "Average order total per record. An order can appear on several records, so this is not revenue."
-    type: simple
-    type_params:
-      measure: order_total_avg
-  - name: high_stockout_records
-    label: "High-stockout records"
-    description: "Records with a stockout rate at or above the review threshold (0.1). An illustrative flag."
-    type: simple
-    type_params:
-      measure: high_stockout_count
   - name: high_stockout_share
     label: "High-stockout share"
     description: "High-stockout records divided by records with a stockout rate."
     type: ratio
-    type_params:
-      numerator: high_stockout_records
-      denominator: records_with_stockout_rate
+    numerator: high_stockout_records
+    denominator: records_with_stockout_rate
   - name: high_stockout_records_vs_prior_year
     label: "High-stockout records, change vs prior year"
     description: "High-stockout records minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: high_stockout_records
-          alias: current_period
-        - name: high_stockout_records
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: high_stockout_records
+        alias: current_period
+      - name: high_stockout_records
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_stockout_review
@@ -238,6 +215,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('order_line__product_category')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_consumer_packaged_goods__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `order_line__product_category`, `order_line__customer_segment`. `metric_time` is the shared time axis, backed by `order_date`.
@@ -271,7 +250,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_consumer_packaged_goods_order_lines`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_consumer_packaged_goods_order_lines`.
 
 4. Query a metric in development:
 
@@ -374,7 +353,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Your personal BigQuery credentials aren't saved, or Studio started before they were | Save them (edition Part 1), then **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_consumer_packaged_goods_order_lines` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_consumer_packaged_goods_order_lines` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_consumer_packaged_goods__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `order_date` is null for those rows, or the time spine doesn't cover the dates | Check the `order_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

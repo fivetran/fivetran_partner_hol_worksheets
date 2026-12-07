@@ -83,37 +83,29 @@ If you enabled Everything, also run `dbt build --select stg_newsapi__everything`
 
 **Business question:** News source coverage. Coverage is limited to the configured API endpoints, filters and synced rows; it is not the complete news universe.
 
-Use these files:
+All target files, model requirements, and SQL constraints are combined below into a single copy-pasteable prompt:
 
-| File | Purpose |
-|---|---|
-| `models/marts/fct_newsapi_articles.sql` | Row-level fact view |
-| `models/marts/mart_newsapi_source_coverage.sql` | Business-facing mart view |
-| `models/marts/_newsapi__addon_models.yml` | Model descriptions and generic data tests |
-| `tests/assert_newsapi_addon.sql` | Singular reconciliation test; returns rows only when an invariant fails |
+1. Open **dbt Wizard** in Studio and keep **Ask for approval** enabled.
+2. Copy and paste this complete prompt:
 
-**Model requirements**
+```text
+Inspect the existing newsapi staging models and source definitions first.
+Business question: News source coverage. Coverage is limited to the configured API endpoints, filters and synced rows; it is not the complete news universe.
 
+Create only these four files (purposes listed below):
+- models/marts/fct_newsapi_articles.sql: Row-level fact view
+- models/marts/mart_newsapi_source_coverage.sql: Business-facing mart view
+- models/marts/_newsapi__addon_models.yml: Model descriptions and generic data tests
+- tests/assert_newsapi_addon.sql: Singular reconciliation test; returns rows only when an invariant fails
+
+Use BigQuery SQL and ref() dependencies, view materializations and built-in dbt tests.
+Model requirements:
 - Build `fct_newsapi_articles` using `top_headlines`, plus `everything` only when `newsapi_include_everything` is true. Deduplicate by URL: newest publication, then newest synced timestamp, then Top Headlines before Everything. Keep null timestamps last. The per-endpoint URL key tests must pass first.
 - Left join the source directory on source ID. Retain null/unmatched IDs; do not add a strict source-ID relationship test. The directory can be filtered differently from articles.
 - Set `source_key` to `id:` plus the source ID or `missing:` for null IDs. All missing IDs share this explicit bucket; it does not represent one publisher. Prefer the directory name, then article source name, then `Unknown` for display.
 - Include URL, source ID/key/name, category, language, country, publication time, title, directory match flag, title length and synced timestamp. `short_title` means title length less than `review_threshold` (initially 40); preserve null titles as unknown.
 - Build `mart_newsapi_source_coverage` at one row per source key. Report an example source name, article count, matched articles, short-title count, missing-title count and first/last publication times. Do not group by changing display names.
 - Test unique/non-null article URLs and summary keys, non-null directory-match flags and counts, and reconcile summary article/match counts to the fact. Do not drop unmatched articles or count a URL twice across endpoints.
-
-1. Open **dbt Wizard** in Studio and keep **Ask for approval** enabled.
-2. Paste the model requirements above followed by this prompt:
-
-```text
-Inspect the existing newsapi staging models and source definitions first.
-Create only these four files:
-models/marts/fct_newsapi_articles.sql
-models/marts/mart_newsapi_source_coverage.sql
-models/marts/_newsapi__addon_models.yml
-tests/assert_newsapi_addon.sql
-
-Use BigQuery SQL and ref() dependencies, view materializations and built-in dbt tests.
-Follow the Model requirements immediately above (paste them with this prompt).
 Read review_threshold from dbt_project.yml with var('review_threshold').
 This project runs on dbt Fusion v2: nest generic test parameters such as `to`
 and `field` under `arguments:` in YAML.

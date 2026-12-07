@@ -95,15 +95,85 @@ version: 2
 models:
   - name: sem_insurance_claims
     description: "One row per insurance claim. Semantic Layer input built from fct_insurance_observations."
+    semantic_model:
+      enabled: true
+      name: claims
+      description: "Insurance claims synced by Fivetran. Large claims are not evidence of fraud."
+      agg_time_dimension: incident_date
     columns:
       - name: claim_id
+        entity:
+          type: primary
+          name: claim
         data_tests: [unique, not_null]
       - name: incident_date
         description: "Date of the incident. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: policy_state
+        description: "State of the policy."
+        dimension:
+          type: categorical
+      - name: incident_severity
+        description: "Reported incident severity."
+        dimension:
+          type: categorical
+      - name: incident_type
+        description: "Type of incident."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for large claims: total at or above the review threshold (50,000)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: claims
+        label: "Claims"
+        description: "Number of claims."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: claims_with_amount
+        label: "Claims with an amount"
+        description: "Claims with a total amount. Denominator for large-claim share."
+        type: simple
+        agg: count
+        expr: total_claim_amount
+      - name: total_claim_amount
+        label: "Total claim amount"
+        description: "Sum of total claim amounts."
+        type: simple
+        agg: sum
+        expr: total_claim_amount
+      - name: average_claim_amount
+        label: "Average claim amount"
+        description: "Average total claim amount."
+        type: simple
+        agg: average
+        expr: total_claim_amount
+      - name: injury_claim_amount
+        label: "Injury claim amount"
+        description: "Sum of the injury part of claims."
+        type: simple
+        agg: sum
+        expr: injury_claim_amount
+      - name: vehicle_claim_amount
+        label: "Vehicle claim amount"
+        description: "Sum of the vehicle part of claims."
+        type: simple
+        agg: sum
+        expr: vehicle_claim_amount
+      - name: large_claims
+        label: "Large claims"
+        description: "Claims at or above the review threshold (50,000). A severity flag, not evidence of fraud."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -112,118 +182,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: claims
-    description: "Insurance claims synced by Fivetran. Large claims are not evidence of fraud."
-    model: ref('sem_insurance_claims')
-    defaults:
-      agg_time_dimension: incident_date
-    entities:
-      - name: claim
-        type: primary
-        expr: claim_id
-    dimensions:
-      - name: incident_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: policy_state
-        type: categorical
-        description: "State of the policy."
-      - name: incident_severity
-        type: categorical
-        description: "Reported incident severity."
-      - name: incident_type
-        type: categorical
-        description: "Type of incident."
-      - name: requires_review
-        type: categorical
-        description: "True for large claims: total at or above the review threshold (50,000)."
-    measures:
-      - name: claim_count
-        agg: sum
-        expr: "1"
-      - name: amount_count
-        agg: count
-        expr: total_claim_amount
-      - name: claim_amount_sum
-        agg: sum
-        expr: total_claim_amount
-      - name: claim_amount_avg
-        agg: average
-        expr: total_claim_amount
-      - name: injury_sum
-        agg: sum
-        expr: injury_claim_amount
-      - name: vehicle_sum
-        agg: sum
-        expr: vehicle_claim_amount
-      - name: large_claim_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: claims
-    label: "Claims"
-    description: "Number of claims."
-    type: simple
-    type_params:
-      measure: claim_count
-  - name: claims_with_amount
-    label: "Claims with an amount"
-    description: "Claims with a total amount. Denominator for large-claim share."
-    type: simple
-    type_params:
-      measure: amount_count
-  - name: total_claim_amount
-    label: "Total claim amount"
-    description: "Sum of total claim amounts."
-    type: simple
-    type_params:
-      measure: claim_amount_sum
-  - name: average_claim_amount
-    label: "Average claim amount"
-    description: "Average total claim amount."
-    type: simple
-    type_params:
-      measure: claim_amount_avg
-  - name: injury_claim_amount
-    label: "Injury claim amount"
-    description: "Sum of the injury part of claims."
-    type: simple
-    type_params:
-      measure: injury_sum
-  - name: vehicle_claim_amount
-    label: "Vehicle claim amount"
-    description: "Sum of the vehicle part of claims."
-    type: simple
-    type_params:
-      measure: vehicle_sum
-  - name: large_claims
-    label: "Large claims"
-    description: "Claims at or above the review threshold (50,000). A severity flag, not evidence of fraud."
-    type: simple
-    type_params:
-      measure: large_claim_count
   - name: large_claim_share
     label: "Large-claim share"
     description: "Large claims divided by claims with an amount."
     type: ratio
-    type_params:
-      numerator: large_claims
-      denominator: claims_with_amount
+    numerator: large_claims
+    denominator: claims_with_amount
   - name: large_claims_vs_prior_year
     label: "Large claims, change vs prior year"
     description: "Large claims minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: large_claims
-          alias: current_period
-        - name: large_claims
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: large_claims
+        alias: current_period
+      - name: large_claims
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_claim_severity
@@ -234,6 +210,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('claim__incident_severity')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_insurance__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `claim__policy_state`, `claim__incident_severity`. `metric_time` is the shared time axis, backed by `incident_date`.
@@ -267,7 +245,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_insurance_claims`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_insurance_claims`.
 
 4. Query a metric in development:
 
@@ -370,7 +348,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Studio started before your credential was saved | **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_insurance_claims` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_insurance_claims` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_insurance__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `incident_date` is null for those rows, or the time spine doesn't cover the dates | Check the `incident_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

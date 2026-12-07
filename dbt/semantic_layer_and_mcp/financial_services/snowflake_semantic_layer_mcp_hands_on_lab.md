@@ -97,15 +97,93 @@ version: 2
 models:
   - name: sem_financial_services_loans
     description: "One row per loan. Semantic Layer input built from fct_financial_services_observations."
+    semantic_model:
+      enabled: true
+      name: loans
+      description: "Loans synced by Fivetran. Amounts are loan amounts at issue, not outstanding balances. No credit decision is made from these metrics."
+      agg_time_dimension: issue_date
     columns:
       - name: loan_id
+        entity:
+          type: primary
+          name: loan
         data_tests: [unique, not_null]
       - name: issue_date
         description: "Month the loan was issued (issue_d). Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: grade
+        description: "Loan grade."
+        dimension:
+          type: categorical
+      - name: purpose
+        description: "Stated purpose of the loan."
+        dimension:
+          type: categorical
+      - name: loan_status
+        description: "Current loan status."
+        dimension:
+          type: categorical
+      - name: term
+        description: "Loan term."
+        dimension:
+          type: categorical
+      - name: home_ownership
+        description: "Borrower's home ownership status."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for large loans: amount at or above the review threshold (15,000)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: loans
+        label: "Loans"
+        description: "Number of loans."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: loans_with_amount
+        label: "Loans with an amount"
+        description: "Loans that have an amount. Denominator for large-loan share."
+        type: simple
+        agg: count
+        expr: loan_amount
+      - name: total_loan_amount
+        label: "Total loan amount"
+        description: "Sum of loan amounts at issue. Not an outstanding balance."
+        type: simple
+        agg: sum
+        expr: loan_amount
+      - name: average_loan_amount
+        label: "Average loan amount"
+        description: "Average loan amount at issue."
+        type: simple
+        agg: average
+        expr: loan_amount
+      - name: total_funded_amount
+        label: "Total funded amount"
+        description: "Sum of funded amounts."
+        type: simple
+        agg: sum
+        expr: funded_amount
+      - name: average_interest_rate
+        label: "Average interest rate"
+        description: "Unweighted average interest rate in percent. Not weighted by loan amount."
+        type: simple
+        agg: average
+        expr: interest_rate
+      - name: large_loans
+        label: "Large loans"
+        description: "Loans at or above the review threshold (15,000). An illustrative review flag, not a credit-risk decision."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -114,124 +192,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: loans
-    description: "Loans synced by Fivetran. Amounts are loan amounts at issue, not outstanding balances. No credit decision is made from these metrics."
-    model: ref('sem_financial_services_loans')
-    defaults:
-      agg_time_dimension: issue_date
-    entities:
-      - name: loan
-        type: primary
-        expr: loan_id
-    dimensions:
-      - name: issue_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: grade
-        type: categorical
-        description: "Loan grade."
-      - name: purpose
-        type: categorical
-        description: "Stated purpose of the loan."
-      - name: loan_status
-        type: categorical
-        description: "Current loan status."
-      - name: term
-        type: categorical
-        description: "Loan term."
-      - name: home_ownership
-        type: categorical
-        description: "Borrower's home ownership status."
-      - name: requires_review
-        type: categorical
-        description: "True for large loans: amount at or above the review threshold (15,000)."
-    measures:
-      - name: loan_count
-        agg: sum
-        expr: "1"
-      - name: amount_count
-        agg: count
-        expr: loan_amount
-      - name: loan_amount_sum
-        agg: sum
-        expr: loan_amount
-      - name: loan_amount_avg
-        agg: average
-        expr: loan_amount
-      - name: funded_amount_sum
-        agg: sum
-        expr: funded_amount
-      - name: interest_rate_avg
-        agg: average
-        expr: interest_rate
-      - name: large_loan_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: loans
-    label: "Loans"
-    description: "Number of loans."
-    type: simple
-    type_params:
-      measure: loan_count
-  - name: loans_with_amount
-    label: "Loans with an amount"
-    description: "Loans that have an amount. Denominator for large-loan share."
-    type: simple
-    type_params:
-      measure: amount_count
-  - name: total_loan_amount
-    label: "Total loan amount"
-    description: "Sum of loan amounts at issue. Not an outstanding balance."
-    type: simple
-    type_params:
-      measure: loan_amount_sum
-  - name: average_loan_amount
-    label: "Average loan amount"
-    description: "Average loan amount at issue."
-    type: simple
-    type_params:
-      measure: loan_amount_avg
-  - name: total_funded_amount
-    label: "Total funded amount"
-    description: "Sum of funded amounts."
-    type: simple
-    type_params:
-      measure: funded_amount_sum
-  - name: average_interest_rate
-    label: "Average interest rate"
-    description: "Unweighted average interest rate in percent. Not weighted by loan amount."
-    type: simple
-    type_params:
-      measure: interest_rate_avg
-  - name: large_loans
-    label: "Large loans"
-    description: "Loans at or above the review threshold (15,000). An illustrative review flag, not a credit-risk decision."
-    type: simple
-    type_params:
-      measure: large_loan_count
   - name: large_loan_share
     label: "Large-loan share"
     description: "Large loans divided by loans with an amount."
     type: ratio
-    type_params:
-      numerator: large_loans
-      denominator: loans_with_amount
+    numerator: large_loans
+    denominator: loans_with_amount
   - name: large_loans_vs_prior_year
     label: "Large loans, change vs prior year"
     description: "Large loans minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: large_loans
-          alias: current_period
-        - name: large_loans
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: large_loans
+        alias: current_period
+      - name: large_loans
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_loan_review
@@ -242,6 +220,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('loan__grade')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_financial_services__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `loan__grade`, `loan__purpose`. `metric_time` is the shared time axis, backed by `issue_date`.
@@ -275,7 +255,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_financial_services_loans`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_financial_services_loans`.
 
 4. Query a metric in development:
 
@@ -378,7 +358,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Studio started before your credential was saved | **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_financial_services_loans` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_financial_services_loans` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_financial_services__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `issue_date` is null for those rows, or the time spine doesn't cover the dates | Check the `issue_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

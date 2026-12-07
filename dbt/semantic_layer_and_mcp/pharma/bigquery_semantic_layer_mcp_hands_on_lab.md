@@ -96,15 +96,89 @@ version: 2
 models:
   - name: sem_pharma_enrollment_records
     description: "One row per trial enrollment record. Semantic Layer input built from fct_pharma_observations."
+    semantic_model:
+      enabled: true
+      name: enrollment_records
+      description: "Trial enrollment records synced by Fivetran. Unweighted observation summaries, not trial-level clinical conclusions."
+      agg_time_dimension: enrollment_date
     columns:
       - name: enrollment_record_id
+        entity:
+          type: primary
+          name: enrollment_record
         data_tests: [unique, not_null]
       - name: enrollment_date
         description: "Date of the enrollment record. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: disease_area
+        description: "Disease area of the trial."
+        dimension:
+          type: categorical
+      - name: trial_status
+        description: "Trial status."
+        dimension:
+          type: categorical
+      - name: sponsor_name
+        description: "Trial sponsor."
+        dimension:
+          type: categorical
+      - name: patient_gender
+        description: "Patient gender on the record."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for high dropout: rate at or above the review threshold (20)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: enrollment_records
+        label: "Enrollment records"
+        description: "Number of enrollment records. Not distinct trials or patients."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: records_with_dropout_rate
+        label: "Records with a dropout rate"
+        description: "Records with a dropout rate. Denominator for high-dropout share."
+        type: simple
+        agg: count
+        expr: dropout_rate
+      - name: trials
+        label: "Trials"
+        description: "Distinct trials with at least one record."
+        type: simple
+        agg: count_distinct
+        expr: trial_id
+      - name: average_dropout_rate
+        label: "Average dropout rate"
+        description: "Unweighted average of record dropout rates. Not a trial-level rate."
+        type: simple
+        agg: average
+        expr: dropout_rate
+      - name: highest_dropout_rate
+        label: "Highest dropout rate"
+        description: "Highest dropout rate on any record."
+        type: simple
+        agg: max
+        expr: dropout_rate
+      - name: average_enrollment_rate
+        label: "Average enrollment rate"
+        description: "Unweighted average enrollment rate."
+        type: simple
+        agg: average
+        expr: enrollment_rate
+      - name: high_dropout_records
+        label: "High-dropout records"
+        description: "Records with a dropout rate at or above the review threshold (20). An illustrative flag, not a clinical conclusion."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -113,121 +187,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: enrollment_records
-    description: "Trial enrollment records synced by Fivetran. Unweighted observation summaries, not trial-level clinical conclusions."
-    model: ref('sem_pharma_enrollment_records')
-    defaults:
-      agg_time_dimension: enrollment_date
-    entities:
-      - name: enrollment_record
-        type: primary
-        expr: enrollment_record_id
-    dimensions:
-      - name: enrollment_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: disease_area
-        type: categorical
-        description: "Disease area of the trial."
-      - name: trial_status
-        type: categorical
-        description: "Trial status."
-      - name: sponsor_name
-        type: categorical
-        description: "Trial sponsor."
-      - name: patient_gender
-        type: categorical
-        description: "Patient gender on the record."
-      - name: requires_review
-        type: categorical
-        description: "True for high dropout: rate at or above the review threshold (20)."
-    measures:
-      - name: record_count
-        agg: sum
-        expr: "1"
-      - name: rated_count
-        agg: count
-        expr: dropout_rate
-      - name: trial_count
-        agg: count_distinct
-        expr: trial_id
-      - name: dropout_avg
-        agg: average
-        expr: dropout_rate
-      - name: dropout_max
-        agg: max
-        expr: dropout_rate
-      - name: enrollment_rate_avg
-        agg: average
-        expr: enrollment_rate
-      - name: high_dropout_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: enrollment_records
-    label: "Enrollment records"
-    description: "Number of enrollment records. Not distinct trials or patients."
-    type: simple
-    type_params:
-      measure: record_count
-  - name: records_with_dropout_rate
-    label: "Records with a dropout rate"
-    description: "Records with a dropout rate. Denominator for high-dropout share."
-    type: simple
-    type_params:
-      measure: rated_count
-  - name: trials
-    label: "Trials"
-    description: "Distinct trials with at least one record."
-    type: simple
-    type_params:
-      measure: trial_count
-  - name: average_dropout_rate
-    label: "Average dropout rate"
-    description: "Unweighted average of record dropout rates. Not a trial-level rate."
-    type: simple
-    type_params:
-      measure: dropout_avg
-  - name: highest_dropout_rate
-    label: "Highest dropout rate"
-    description: "Highest dropout rate on any record."
-    type: simple
-    type_params:
-      measure: dropout_max
-  - name: average_enrollment_rate
-    label: "Average enrollment rate"
-    description: "Unweighted average enrollment rate."
-    type: simple
-    type_params:
-      measure: enrollment_rate_avg
-  - name: high_dropout_records
-    label: "High-dropout records"
-    description: "Records with a dropout rate at or above the review threshold (20). An illustrative flag, not a clinical conclusion."
-    type: simple
-    type_params:
-      measure: high_dropout_count
   - name: high_dropout_share
     label: "High-dropout share"
     description: "High-dropout records divided by records with a dropout rate."
     type: ratio
-    type_params:
-      numerator: high_dropout_records
-      denominator: records_with_dropout_rate
+    numerator: high_dropout_records
+    denominator: records_with_dropout_rate
   - name: high_dropout_records_vs_prior_year
     label: "High-dropout records, change vs prior year"
     description: "High-dropout records minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: high_dropout_records
-          alias: current_period
-        - name: high_dropout_records
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: high_dropout_records
+        alias: current_period
+      - name: high_dropout_records
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_dropout_review
@@ -238,6 +215,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('enrollment_record__disease_area')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_pharma__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `enrollment_record__disease_area`, `enrollment_record__trial_status`. `metric_time` is the shared time axis, backed by `enrollment_date`.
@@ -271,7 +250,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_pharma_enrollment_records`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_pharma_enrollment_records`.
 
 4. Query a metric in development:
 
@@ -374,7 +353,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Your personal BigQuery credentials aren't saved, or Studio started before they were | Save them (edition Part 1), then **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_pharma_enrollment_records` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_pharma_enrollment_records` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_pharma__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `enrollment_date` is null for those rows, or the time spine doesn't cover the dates | Check the `enrollment_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

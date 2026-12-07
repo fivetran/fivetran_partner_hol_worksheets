@@ -254,12 +254,17 @@ Compute uses the same catalog integration to make the marts it builds visible in
      your **Snowflake Dev Database** with `_DEV` replaced by `_LANDING`. For example, if your
      Dev database is `LAB_DB_ACME_AB12CD34_JDOE_DEV`, create `LAB_DB_ACME_AB12CD34_JDOE_LANDING`.
 
-   > **Why this name?** The dbt project finds its sources in the database whose name matches
-   > its target with `_DEV` swapped for `_LANDING`. Your workstation's profile targets your
-   > Dev database, so with that name the project finds your sources without any change.
+   > **Why this name?** Unless `source_database` or `DBT_LANDING_DATABASE` is set
+   > (as in Team Mode when teammates target a shared landing database), the dbt project
+   > finds its sources in the database whose name matches your target and replaces `_DEV` with `_LANDING`.
+   > Using that name means the project finds your sources automatically.
 
-   > **Make both edits before running.** Running the unedited statement creates a default
-   > database named `CATALOG_DB_<group>`. If you ran it before editing, run
+   > **Three identifiers — do not mix them up:**
+   > - `WAREHOUSE = '<group_id>'` inside `REST_CONFIG`: your Polaris catalog warehouse ID — **keep as generated** (do not replace with your Snowflake compute warehouse `LAB_WH_...`).
+   > - `CATALOG = 'fivetran_catalog_<group_id>'`: your catalog integration name — **keep as generated**.
+   > - `CREATE DATABASE CATALOG_DB_<group_id>`: replace `CATALOG_DB_<group_id>` with your `_LANDING` database.
+
+   > **Make both edits before running.** Running the unedited statement leaves `{fivetran_delivered_schema_name}` unresolved and creates `CATALOG_DB_<group>`. If you ran it before editing, run
    > `DROP DATABASE CATALOG_DB_<group>;`, apply both edits, and run the statements again.
    >
    > **Do not click Fix on errors.** If Snowflake's error panel offers a **Fix** button
@@ -531,7 +536,7 @@ already set up on your Dev database.
    from Part 4 by itself.
 3. Under `models: insurance_lab:`, change `staging` to `+materialized: table`, add
    `+table_format: iceberg`, keep `+schema: staging`, and add `marts` with
-   `+materialized: table`.
+   `+materialized: table` and `+adapter: lakecompute`.
 
 The result should look like this, with your schema in place of the placeholder:
 
@@ -557,6 +562,7 @@ models:
       +schema: staging
     marts:
       +materialized: table
+      +adapter: lakecompute
 ```
 
 ---
@@ -612,24 +618,7 @@ Run every command from inside `~/lab-dbt`, in a terminal where your token is set
 
 **Business question:** Insurance claim severity. Large claims are not evidence of fraud. Do not infer fraud from this threshold.
 
-Use these files:
-
-| File | Purpose |
-|---|---|
-| `models/marts/fct_insurance_observations.sql` | Row-level fact table, built on Lake Compute |
-| `models/marts/mart_insurance_review_summary.sql` | Business-facing mart table, built on Lake Compute |
-| `models/marts/_insurance__addon_models.yml` | Model descriptions and generic data tests |
-| `tests/assert_insurance_addon.sql` | Singular reconciliation test; returns rows only when an invariant fails |
-
-**Model requirements**
-
-- Build `fct_insurance_observations` at one row per `claims.id`. Use `ref('stg_insurance__claims')` and select the source key as `observation_id`.
-- Derive `group_key` from `policy_state`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
-- Calculate `metric_value` from `total_claim_amount` using safe numeric conversion. This measures total reported claim amount.
-- Preserve `synced_at`. Set `requires_review` to `metric_value >= review_threshold`, initially 50000. Missing metrics and their flags stay null; never silently turn them into zero or false.
-- Build `mart_insurance_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
-- Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
-- Use these exact output column names on `mart_insurance_review_summary`, because the aggregate checks later in this worksheet query them: `observation_count`, `measured_count`, `missing_metric_count`, `review_count`.
+All target files, model requirements, and SQL constraints are combined below into a single copy-pasteable prompt:
 
 1. From your project directory, parse the project. Wizard reads the compiled project in
    `target/`, so it needs this first:
@@ -644,15 +633,17 @@ Use these files:
    wizard
    ```
 
-3. Paste the model requirements above, followed by this prompt, and press **Enter**:
+3. Copy and paste this complete prompt, and press **Enter**:
 
 ```text
 Inspect the existing insurance staging models and source definitions first.
-Create only these four files:
-models/marts/fct_insurance_observations.sql
-models/marts/mart_insurance_review_summary.sql
-models/marts/_insurance__addon_models.yml
-tests/assert_insurance_addon.sql
+Business question: Insurance claim severity. Large claims are not evidence of fraud. Do not infer fraud from this threshold.
+
+Create only these four files (purposes listed below):
+- models/marts/fct_insurance_observations.sql: Row-level fact table, built on Lake Compute
+- models/marts/mart_insurance_review_summary.sql: Business-facing mart table, built on Lake Compute
+- models/marts/_insurance__addon_models.yml: Model descriptions and generic data tests
+- tests/assert_insurance_addon.sql: Singular reconciliation test; returns rows only when an invariant fails
 
 This project uses two adapters. The staging models run on Snowflake as Iceberg
 tables. Both marts run on Fivetran Lake Compute: start each mart with
@@ -662,7 +653,14 @@ Lake Compute does not support views, pre- or post-hooks, grants or unit tests.
 Numeric source columns can arrive in the lake as text: convert them with
 try_cast(... as double) before arithmetic or comparisons, and use try_cast or
 try_strptime for dates and booleans.
-Follow the Model requirements immediately above (paste them with this prompt).
+Model requirements:
+- Build `fct_insurance_observations` at one row per `claims.id`. Use `ref('stg_insurance__claims')` and select the source key as `observation_id`.
+- Derive `group_key` from `policy_state`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
+- Calculate `metric_value` from `total_claim_amount` using safe numeric conversion. This measures total reported claim amount.
+- Preserve `synced_at`. Set `requires_review` to `metric_value >= review_threshold`, initially 50000. Missing metrics and their flags stay null; never silently turn them into zero or false.
+- Build `mart_insurance_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
+- Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
+- Use these exact output column names on `mart_insurance_review_summary`, because the aggregate checks later in this worksheet query them: `observation_count`, `measured_count`, `missing_metric_count`, `review_count`.
 Read review_threshold from dbt_project.yml with var('review_threshold').
 This project runs on dbt Fusion v2: nest generic test parameters such as `to`
 and `field` under `arguments:` in YAML.

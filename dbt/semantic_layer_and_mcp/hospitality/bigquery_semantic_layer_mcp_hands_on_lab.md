@@ -95,15 +95,85 @@ version: 2
 models:
   - name: sem_hospitality_recommendations
     description: "One row per guest recommendation. Semantic Layer input built from fct_hospitality_observations."
+    semantic_model:
+      enabled: true
+      name: recommendations
+      description: "Guest recommendation records synced by Fivetran. ETAs are estimates attached to recommendations, not actual trip durations."
+      agg_time_dimension: event_date
     columns:
       - name: recommendation_id
+        entity:
+          type: primary
+          name: recommendation
         data_tests: [unique, not_null]
       - name: event_date
         description: "Start date of the recommended event. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: event_category
+        description: "Category of the recommended event."
+        dimension:
+          type: categorical
+      - name: weather_condition
+        description: "Weather forecast for the event."
+        dimension:
+          type: categorical
+      - name: venue_price_level
+        description: "Venue price level."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for long trips: estimated transport ETA at or above the review threshold (30 minutes)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: recommendations
+        label: "Recommendations"
+        description: "Number of guest recommendations."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: recommendations_with_eta
+        label: "Recommendations with an ETA"
+        description: "Recommendations with a transport ETA. Denominator for long-trip share."
+        type: simple
+        agg: count
+        expr: transport_eta_minutes
+      - name: average_transport_eta
+        label: "Average transport ETA"
+        description: "Average estimated transport time in minutes. An estimate, not an actual trip time."
+        type: simple
+        agg: average
+        expr: transport_eta_minutes
+      - name: longest_transport_eta
+        label: "Longest transport ETA"
+        description: "Longest estimated transport time in minutes."
+        type: simple
+        agg: max
+        expr: transport_eta_minutes
+      - name: average_transport_cost
+        label: "Average transport cost estimate"
+        description: "Average estimated transport cost."
+        type: simple
+        agg: average
+        expr: transport_cost_estimate
+      - name: average_venue_rating
+        label: "Average venue rating"
+        description: "Unweighted average venue rating across recommendations."
+        type: simple
+        agg: average
+        expr: venue_rating
+      - name: long_trip_recommendations
+        label: "Long-trip recommendations"
+        description: "Recommendations with an ETA at or above the review threshold (30 minutes)."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -112,118 +182,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: recommendations
-    description: "Guest recommendation records synced by Fivetran. ETAs are estimates attached to recommendations, not actual trip durations."
-    model: ref('sem_hospitality_recommendations')
-    defaults:
-      agg_time_dimension: event_date
-    entities:
-      - name: recommendation
-        type: primary
-        expr: recommendation_id
-    dimensions:
-      - name: event_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: event_category
-        type: categorical
-        description: "Category of the recommended event."
-      - name: weather_condition
-        type: categorical
-        description: "Weather forecast for the event."
-      - name: venue_price_level
-        type: categorical
-        description: "Venue price level."
-      - name: requires_review
-        type: categorical
-        description: "True for long trips: estimated transport ETA at or above the review threshold (30 minutes)."
-    measures:
-      - name: recommendation_count
-        agg: sum
-        expr: "1"
-      - name: eta_count
-        agg: count
-        expr: transport_eta_minutes
-      - name: eta_avg
-        agg: average
-        expr: transport_eta_minutes
-      - name: eta_max
-        agg: max
-        expr: transport_eta_minutes
-      - name: transport_cost_avg
-        agg: average
-        expr: transport_cost_estimate
-      - name: venue_rating_avg
-        agg: average
-        expr: venue_rating
-      - name: long_trip_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: recommendations
-    label: "Recommendations"
-    description: "Number of guest recommendations."
-    type: simple
-    type_params:
-      measure: recommendation_count
-  - name: recommendations_with_eta
-    label: "Recommendations with an ETA"
-    description: "Recommendations with a transport ETA. Denominator for long-trip share."
-    type: simple
-    type_params:
-      measure: eta_count
-  - name: average_transport_eta
-    label: "Average transport ETA"
-    description: "Average estimated transport time in minutes. An estimate, not an actual trip time."
-    type: simple
-    type_params:
-      measure: eta_avg
-  - name: longest_transport_eta
-    label: "Longest transport ETA"
-    description: "Longest estimated transport time in minutes."
-    type: simple
-    type_params:
-      measure: eta_max
-  - name: average_transport_cost
-    label: "Average transport cost estimate"
-    description: "Average estimated transport cost."
-    type: simple
-    type_params:
-      measure: transport_cost_avg
-  - name: average_venue_rating
-    label: "Average venue rating"
-    description: "Unweighted average venue rating across recommendations."
-    type: simple
-    type_params:
-      measure: venue_rating_avg
-  - name: long_trip_recommendations
-    label: "Long-trip recommendations"
-    description: "Recommendations with an ETA at or above the review threshold (30 minutes)."
-    type: simple
-    type_params:
-      measure: long_trip_count
   - name: long_trip_share
     label: "Long-trip share"
     description: "Long-trip recommendations divided by recommendations with an ETA."
     type: ratio
-    type_params:
-      numerator: long_trip_recommendations
-      denominator: recommendations_with_eta
+    numerator: long_trip_recommendations
+    denominator: recommendations_with_eta
   - name: long_trip_recommendations_vs_prior_year
     label: "Long-trip recommendations, change vs prior year"
     description: "Long-trip recommendations minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: long_trip_recommendations
-          alias: current_period
-        - name: long_trip_recommendations
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: long_trip_recommendations
+        alias: current_period
+      - name: long_trip_recommendations
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_transport_review
@@ -234,6 +210,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('recommendation__event_category')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_hospitality__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `recommendation__event_category`, `recommendation__weather_condition`. `metric_time` is the shared time axis, backed by `event_date`.
@@ -267,7 +245,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_hospitality_recommendations`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_hospitality_recommendations`.
 
 4. Query a metric in development:
 
@@ -370,7 +348,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Your personal BigQuery credentials aren't saved, or Studio started before they were | Save them (edition Part 1), then **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_hospitality_recommendations` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_hospitality_recommendations` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_hospitality__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `event_date` is null for those rows, or the time spine doesn't cover the dates | Check the `event_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

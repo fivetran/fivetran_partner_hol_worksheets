@@ -94,15 +94,75 @@ version: 2
 models:
   - name: sem_healthcare_claims
     description: "One row per claim. Semantic Layer input built from fct_healthcare_observations."
+    semantic_model:
+      enabled: true
+      name: claims
+      description: "Healthcare claims synced by Fivetran. Overpayment candidates are data-review flags, not clinical or reimbursement determinations."
+      agg_time_dimension: claim_date
     columns:
       - name: claim_id
+        entity:
+          type: primary
+          name: claim
         data_tests: [unique, not_null]
       - name: claim_date
         description: "Claim start date. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: payer_id
+        description: "Payer identifier."
+        dimension:
+          type: categorical
+      - name: claim_type
+        description: "Type of claim."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for overpayment candidates: paid minus billed above the review threshold (0)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: claims
+        label: "Claims"
+        description: "Number of claims."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: reconcilable_claims
+        label: "Reconcilable claims"
+        description: "Claims with both a billed and a paid amount. Denominator for overpayment-candidate share."
+        type: simple
+        agg: count
+        expr: payment_gap
+      - name: total_billed
+        label: "Total billed"
+        description: "Sum of billed amounts."
+        type: simple
+        agg: sum
+        expr: billed_amount
+      - name: total_paid
+        label: "Total paid"
+        description: "Sum of paid amounts."
+        type: simple
+        agg: sum
+        expr: paid_amount
+      - name: average_payment_gap
+        label: "Average payment gap"
+        description: "Average of paid minus billed per claim. Negative gaps are kept."
+        type: simple
+        agg: average
+        expr: payment_gap
+      - name: overpayment_candidates
+        label: "Overpayment candidates"
+        description: "Claims where paid minus billed is above the review threshold (0). A data-review flag, not a reimbursement determination."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -111,113 +171,30 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: claims
-    description: "Healthcare claims synced by Fivetran. Overpayment candidates are data-review flags, not clinical or reimbursement determinations."
-    model: ref('sem_healthcare_claims')
-    defaults:
-      agg_time_dimension: claim_date
-    entities:
-      - name: claim
-        type: primary
-        expr: claim_id
-    dimensions:
-      - name: claim_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: payer_id
-        type: categorical
-        description: "Payer identifier."
-      - name: claim_type
-        type: categorical
-        description: "Type of claim."
-      - name: requires_review
-        type: categorical
-        description: "True for overpayment candidates: paid minus billed above the review threshold (0)."
-    measures:
-      - name: claim_count
-        agg: sum
-        expr: "1"
-      - name: reconcilable_count
-        agg: count
-        expr: payment_gap
-      - name: billed_sum
-        agg: sum
-        expr: billed_amount
-      - name: paid_sum
-        agg: sum
-        expr: paid_amount
-      - name: payment_gap_avg
-        agg: average
-        expr: payment_gap
-      - name: overpayment_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: claims
-    label: "Claims"
-    description: "Number of claims."
-    type: simple
-    type_params:
-      measure: claim_count
-  - name: reconcilable_claims
-    label: "Reconcilable claims"
-    description: "Claims with both a billed and a paid amount. Denominator for overpayment-candidate share."
-    type: simple
-    type_params:
-      measure: reconcilable_count
-  - name: total_billed
-    label: "Total billed"
-    description: "Sum of billed amounts."
-    type: simple
-    type_params:
-      measure: billed_sum
-  - name: total_paid
-    label: "Total paid"
-    description: "Sum of paid amounts."
-    type: simple
-    type_params:
-      measure: paid_sum
   - name: paid_to_billed_ratio
     label: "Paid-to-billed ratio"
     description: "Total paid divided by total billed. Above 1 means more was paid than billed."
     type: ratio
-    type_params:
-      numerator: total_paid
-      denominator: total_billed
-  - name: average_payment_gap
-    label: "Average payment gap"
-    description: "Average of paid minus billed per claim. Negative gaps are kept."
-    type: simple
-    type_params:
-      measure: payment_gap_avg
-  - name: overpayment_candidates
-    label: "Overpayment candidates"
-    description: "Claims where paid minus billed is above the review threshold (0). A data-review flag, not a reimbursement determination."
-    type: simple
-    type_params:
-      measure: overpayment_count
+    numerator: total_paid
+    denominator: total_billed
   - name: overpayment_candidate_share
     label: "Overpayment-candidate share"
     description: "Overpayment candidates divided by reconcilable claims."
     type: ratio
-    type_params:
-      numerator: overpayment_candidates
-      denominator: reconcilable_claims
+    numerator: overpayment_candidates
+    denominator: reconcilable_claims
   - name: overpayment_candidates_vs_prior_year
     label: "Overpayment candidates, change vs prior year"
     description: "Overpayment candidates minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: overpayment_candidates
-          alias: current_period
-        - name: overpayment_candidates
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: overpayment_candidates
+        alias: current_period
+      - name: overpayment_candidates
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_claim_reconciliation
@@ -228,6 +205,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('claim__claim_type')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_healthcare__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `claim__payer_id`, `claim__claim_type`. `metric_time` is the shared time axis, backed by `claim_date`.
@@ -261,7 +240,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_healthcare_claims`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_healthcare_claims`.
 
 4. Query a metric in development:
 
@@ -364,7 +343,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Studio started before your credential was saved | **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_healthcare_claims` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_healthcare_claims` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_healthcare__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `claim_date` is null for those rows, or the time spine doesn't cover the dates | Check the `claim_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

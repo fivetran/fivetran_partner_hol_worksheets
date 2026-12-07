@@ -94,15 +94,89 @@ version: 2
 models:
   - name: sem_retail_inventory_weeks
     description: "One row per product, store and week. Semantic Layer input built from fct_retail_inventory_weekly."
+    semantic_model:
+      enabled: true
+      name: inventory_weeks
+      description: "Weekly product/store inventory observations synced by Fivetran. Historical inventory, not a demand forecast."
+      agg_time_dimension: inventory_date
     columns:
       - name: inventory_week_id
+        entity:
+          type: primary
+          name: inventory_week
         data_tests: [unique, not_null]
       - name: inventory_date
         description: "Week of the inventory observation. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: region
+        description: "Store region."
+        dimension:
+          type: categorical
+      - name: category
+        description: "Product category."
+        dimension:
+          type: categorical
+      - name: store_name
+        description: "Store name."
+        dimension:
+          type: categorical
+      - name: is_anomaly
+        description: "Anomaly flag supplied by the source."
+        dimension:
+          type: categorical
+      - name: below_lead_time
+        description: "True when days of supply is below restock lead time plus the review threshold (0 days)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: inventory_weeks
+        label: "Inventory weeks"
+        description: "Number of product/store/week observations."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: weeks_with_supply
+        label: "Weeks with days of supply"
+        description: "Observations with days of supply. Denominator for below-lead-time share."
+        type: simple
+        agg: count
+        expr: days_of_supply
+      - name: average_stock_level
+        label: "Average stock level"
+        description: "Average current stock level per observation."
+        type: simple
+        agg: average
+        expr: stock_level
+      - name: total_sales_volume
+        label: "Total sales volume"
+        description: "Sum of weekly sales volume in units."
+        type: simple
+        agg: sum
+        expr: sales_volume
+      - name: average_days_of_supply
+        label: "Average days of supply"
+        description: "Unweighted average days of supply."
+        type: simple
+        agg: average
+        expr: days_of_supply
+      - name: weeks_below_lead_time
+        label: "Weeks below lead time"
+        description: "Observations where days of supply is below restock lead time. The same test as needs_replenishment in your mart."
+        type: simple
+        agg: sum
+        expr: "case when below_lead_time then 1 else 0 end"
+      - name: anomaly_weeks
+        label: "Anomaly weeks"
+        description: "Observations the source flagged as anomalies."
+        type: simple
+        agg: sum
+        expr: "case when is_anomaly then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -111,121 +185,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: inventory_weeks
-    description: "Weekly product/store inventory observations synced by Fivetran. Historical inventory, not a demand forecast."
-    model: ref('sem_retail_inventory_weeks')
-    defaults:
-      agg_time_dimension: inventory_date
-    entities:
-      - name: inventory_week
-        type: primary
-        expr: inventory_week_id
-    dimensions:
-      - name: inventory_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: region
-        type: categorical
-        description: "Store region."
-      - name: category
-        type: categorical
-        description: "Product category."
-      - name: store_name
-        type: categorical
-        description: "Store name."
-      - name: is_anomaly
-        type: categorical
-        description: "Anomaly flag supplied by the source."
-      - name: below_lead_time
-        type: categorical
-        description: "True when days of supply is below restock lead time plus the review threshold (0 days)."
-    measures:
-      - name: week_count
-        agg: sum
-        expr: "1"
-      - name: supply_count
-        agg: count
-        expr: days_of_supply
-      - name: stock_level_avg
-        agg: average
-        expr: stock_level
-      - name: sales_volume_sum
-        agg: sum
-        expr: sales_volume
-      - name: days_of_supply_avg
-        agg: average
-        expr: days_of_supply
-      - name: below_lead_time_count
-        agg: sum
-        expr: "case when below_lead_time then 1 else 0 end"
-      - name: anomaly_count
-        agg: sum
-        expr: "case when is_anomaly then 1 else 0 end"
-
 metrics:
-  - name: inventory_weeks
-    label: "Inventory weeks"
-    description: "Number of product/store/week observations."
-    type: simple
-    type_params:
-      measure: week_count
-  - name: weeks_with_supply
-    label: "Weeks with days of supply"
-    description: "Observations with days of supply. Denominator for below-lead-time share."
-    type: simple
-    type_params:
-      measure: supply_count
-  - name: average_stock_level
-    label: "Average stock level"
-    description: "Average current stock level per observation."
-    type: simple
-    type_params:
-      measure: stock_level_avg
-  - name: total_sales_volume
-    label: "Total sales volume"
-    description: "Sum of weekly sales volume in units."
-    type: simple
-    type_params:
-      measure: sales_volume_sum
-  - name: average_days_of_supply
-    label: "Average days of supply"
-    description: "Unweighted average days of supply."
-    type: simple
-    type_params:
-      measure: days_of_supply_avg
-  - name: weeks_below_lead_time
-    label: "Weeks below lead time"
-    description: "Observations where days of supply is below restock lead time. The same test as needs_replenishment in your mart."
-    type: simple
-    type_params:
-      measure: below_lead_time_count
   - name: below_lead_time_share
     label: "Below-lead-time share"
     description: "Weeks below lead time divided by weeks with days of supply."
     type: ratio
-    type_params:
-      numerator: weeks_below_lead_time
-      denominator: weeks_with_supply
-  - name: anomaly_weeks
-    label: "Anomaly weeks"
-    description: "Observations the source flagged as anomalies."
-    type: simple
-    type_params:
-      measure: anomaly_count
+    numerator: weeks_below_lead_time
+    denominator: weeks_with_supply
   - name: weeks_below_lead_time_vs_prior_year
     label: "Weeks below lead time, change vs prior year"
     description: "Weeks below lead time minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: weeks_below_lead_time
-          alias: current_period
-        - name: weeks_below_lead_time
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: weeks_below_lead_time
+        alias: current_period
+      - name: weeks_below_lead_time
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_replenishment_review
@@ -236,6 +213,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('inventory_week__region')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_retail__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `inventory_week__region`, `inventory_week__category`. `metric_time` is the shared time axis, backed by `inventory_date`.
@@ -269,7 +248,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_retail_inventory_weeks`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_retail_inventory_weeks`.
 
 4. Query a metric in development:
 
@@ -372,7 +351,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Your personal BigQuery credentials aren't saved, or Studio started before they were | Save them (edition Part 1), then **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_retail_inventory_weeks` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_retail_inventory_weeks` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_retail__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `inventory_date` is null for those rows, or the time spine doesn't cover the dates | Check the `inventory_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

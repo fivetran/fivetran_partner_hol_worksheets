@@ -97,15 +97,89 @@ version: 2
 models:
   - name: sem_sales_qbrs
     description: "One row per quarterly business review (QBR). Semantic Layer input built from fct_sales_observations."
+    semantic_model:
+      enabled: true
+      name: qbrs
+      description: "Quarterly business reviews synced by Fivetran. Counts are QBRs, not distinct accounts, unless a metric says otherwise. Averages are not weighted by contract value."
+      agg_time_dimension: qbr_date
     columns:
       - name: qbr_id
+        entity:
+          type: primary
+          name: qbr
         data_tests: [unique, not_null]
       - name: qbr_date
         description: "First day of the QBR quarter (qbr_year and qbr_quarter), or the contract start date when those are missing. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: industry
+        description: "Industry of the account."
+        dimension:
+          type: categorical
+      - name: company_size
+        description: "Company size band."
+        dimension:
+          type: categorical
+      - name: deal_stage
+        description: "Deal stage."
+        dimension:
+          type: categorical
+      - name: competitive_position
+        description: "Competitive position recorded at the QBR."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for at-risk QBRs: renewal probability below the review threshold (60)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: qbrs
+        label: "QBRs"
+        description: "Number of quarterly business reviews. Not distinct accounts."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: scored_qbrs
+        label: "Scored QBRs"
+        description: "QBRs with a renewal probability. Denominator for at-risk share."
+        type: simple
+        agg: count
+        expr: renewal_probability
+      - name: accounts
+        label: "Accounts"
+        description: "Distinct accounts with at least one QBR."
+        type: simple
+        agg: count_distinct
+        expr: company_id
+      - name: average_renewal_probability
+        label: "Average renewal probability"
+        description: "Unweighted average renewal probability in percent. Not weighted by contract value."
+        type: simple
+        agg: average
+        expr: renewal_probability
+      - name: average_contract_value
+        label: "Average contract value"
+        description: "Average contract value per QBR. A contract repeats every quarter, so do not sum it."
+        type: simple
+        agg: average
+        expr: contract_value
+      - name: average_health_score
+        label: "Average health score"
+        description: "Unweighted average account health score."
+        type: simple
+        agg: average
+        expr: health_score
+      - name: at_risk_qbrs
+        label: "At-risk QBRs"
+        description: "QBRs with a renewal probability below the review threshold (60). An illustrative flag."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -114,121 +188,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: qbrs
-    description: "Quarterly business reviews synced by Fivetran. Counts are QBRs, not distinct accounts, unless a metric says otherwise. Averages are not weighted by contract value."
-    model: ref('sem_sales_qbrs')
-    defaults:
-      agg_time_dimension: qbr_date
-    entities:
-      - name: qbr
-        type: primary
-        expr: qbr_id
-    dimensions:
-      - name: qbr_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: industry
-        type: categorical
-        description: "Industry of the account."
-      - name: company_size
-        type: categorical
-        description: "Company size band."
-      - name: deal_stage
-        type: categorical
-        description: "Deal stage."
-      - name: competitive_position
-        type: categorical
-        description: "Competitive position recorded at the QBR."
-      - name: requires_review
-        type: categorical
-        description: "True for at-risk QBRs: renewal probability below the review threshold (60)."
-    measures:
-      - name: qbr_count
-        agg: sum
-        expr: "1"
-      - name: scored_count
-        agg: count
-        expr: renewal_probability
-      - name: account_count
-        agg: count_distinct
-        expr: company_id
-      - name: renewal_probability_avg
-        agg: average
-        expr: renewal_probability
-      - name: contract_value_avg
-        agg: average
-        expr: contract_value
-      - name: health_score_avg
-        agg: average
-        expr: health_score
-      - name: at_risk_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: qbrs
-    label: "QBRs"
-    description: "Number of quarterly business reviews. Not distinct accounts."
-    type: simple
-    type_params:
-      measure: qbr_count
-  - name: scored_qbrs
-    label: "Scored QBRs"
-    description: "QBRs with a renewal probability. Denominator for at-risk share."
-    type: simple
-    type_params:
-      measure: scored_count
-  - name: accounts
-    label: "Accounts"
-    description: "Distinct accounts with at least one QBR."
-    type: simple
-    type_params:
-      measure: account_count
-  - name: average_renewal_probability
-    label: "Average renewal probability"
-    description: "Unweighted average renewal probability in percent. Not weighted by contract value."
-    type: simple
-    type_params:
-      measure: renewal_probability_avg
-  - name: average_contract_value
-    label: "Average contract value"
-    description: "Average contract value per QBR. A contract repeats every quarter, so do not sum it."
-    type: simple
-    type_params:
-      measure: contract_value_avg
-  - name: average_health_score
-    label: "Average health score"
-    description: "Unweighted average account health score."
-    type: simple
-    type_params:
-      measure: health_score_avg
-  - name: at_risk_qbrs
-    label: "At-risk QBRs"
-    description: "QBRs with a renewal probability below the review threshold (60). An illustrative flag."
-    type: simple
-    type_params:
-      measure: at_risk_count
   - name: at_risk_share
     label: "At-risk share"
     description: "At-risk QBRs divided by scored QBRs."
     type: ratio
-    type_params:
-      numerator: at_risk_qbrs
-      denominator: scored_qbrs
+    numerator: at_risk_qbrs
+    denominator: scored_qbrs
   - name: at_risk_qbrs_vs_prior_year
     label: "At-risk QBRs, change vs prior year"
     description: "At-risk QBRs minus the same metric one year earlier. Use with a quarterly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: at_risk_qbrs
-          alias: current_period
-        - name: at_risk_qbrs
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: at_risk_qbrs
+        alias: current_period
+      - name: at_risk_qbrs
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: quarterly_renewal_review
@@ -239,6 +216,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'quarter')"
         - "Dimension('qbr__industry')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_sales__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `qbr__industry`, `qbr__company_size`. `metric_time` is the shared time axis, backed by `qbr_date`.
@@ -272,7 +251,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_sales_qbrs`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_sales_qbrs`.
 
 4. Query a metric in development:
 
@@ -375,7 +354,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Your personal BigQuery credentials aren't saved, or Studio started before they were | Save them (edition Part 1), then **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_sales_qbrs` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_sales_qbrs` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_sales__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `qbr_date` is null for those rows, or the time spine doesn't cover the dates | Check the `qbr_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

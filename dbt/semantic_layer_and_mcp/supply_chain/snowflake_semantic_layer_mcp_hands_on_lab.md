@@ -94,15 +94,85 @@ version: 2
 models:
   - name: sem_supply_chain_forecasts
     description: "One row per demand forecast record. Semantic Layer input built from fct_supply_chain_observations."
+    semantic_model:
+      enabled: true
+      name: forecasts
+      description: "Demand forecast records synced by Fivetran. MAPE is supplied by the source; these metrics do not compute a weighted network error or a new forecast."
+      agg_time_dimension: forecast_date
     columns:
       - name: forecast_id
+        entity:
+          type: primary
+          name: forecast
         data_tests: [unique, not_null]
       - name: forecast_date
         description: "Date of the forecast. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: location_code
+        description: "Location code."
+        dimension:
+          type: categorical
+      - name: promotional_activity
+        description: "True when a promotion was running."
+        dimension:
+          type: categorical
+      - name: stockout
+        description: "Stockout indicator supplied by the source."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for high error: MAPE at or above the review threshold (20)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: forecasts
+        label: "Forecasts"
+        description: "Number of forecast records."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: forecasts_with_mape
+        label: "Forecasts with a MAPE"
+        description: "Forecasts with a MAPE value. Denominator for high-error share."
+        type: simple
+        agg: count
+        expr: forecast_mape
+      - name: average_mape
+        label: "Average MAPE"
+        description: "Unweighted average of the supplied MAPE values. Not a volume-weighted network error."
+        type: simple
+        agg: average
+        expr: forecast_mape
+      - name: highest_mape
+        label: "Highest MAPE"
+        description: "Highest supplied MAPE in the period."
+        type: simple
+        agg: max
+        expr: forecast_mape
+      - name: actual_sales_units
+        label: "Actual sales units"
+        description: "Sum of actual sales units."
+        type: simple
+        agg: sum
+        expr: actual_sales_units
+      - name: stockout_forecasts
+        label: "Stockout forecasts"
+        description: "Forecast records the source marked with a stockout."
+        type: simple
+        agg: sum
+        expr: "case when stockout then 1 else 0 end"
+      - name: high_error_forecasts
+        label: "High-error forecasts"
+        description: "Forecasts with a MAPE at or above the review threshold (20)."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -111,118 +181,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: forecasts
-    description: "Demand forecast records synced by Fivetran. MAPE is supplied by the source; these metrics do not compute a weighted network error or a new forecast."
-    model: ref('sem_supply_chain_forecasts')
-    defaults:
-      agg_time_dimension: forecast_date
-    entities:
-      - name: forecast
-        type: primary
-        expr: forecast_id
-    dimensions:
-      - name: forecast_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: location_code
-        type: categorical
-        description: "Location code."
-      - name: promotional_activity
-        type: categorical
-        description: "True when a promotion was running."
-      - name: stockout
-        type: categorical
-        description: "Stockout indicator supplied by the source."
-      - name: requires_review
-        type: categorical
-        description: "True for high error: MAPE at or above the review threshold (20)."
-    measures:
-      - name: forecast_count
-        agg: sum
-        expr: "1"
-      - name: mape_count
-        agg: count
-        expr: forecast_mape
-      - name: mape_avg
-        agg: average
-        expr: forecast_mape
-      - name: mape_max
-        agg: max
-        expr: forecast_mape
-      - name: actual_units_sum
-        agg: sum
-        expr: actual_sales_units
-      - name: stockout_count
-        agg: sum
-        expr: "case when stockout then 1 else 0 end"
-      - name: high_error_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: forecasts
-    label: "Forecasts"
-    description: "Number of forecast records."
-    type: simple
-    type_params:
-      measure: forecast_count
-  - name: forecasts_with_mape
-    label: "Forecasts with a MAPE"
-    description: "Forecasts with a MAPE value. Denominator for high-error share."
-    type: simple
-    type_params:
-      measure: mape_count
-  - name: average_mape
-    label: "Average MAPE"
-    description: "Unweighted average of the supplied MAPE values. Not a volume-weighted network error."
-    type: simple
-    type_params:
-      measure: mape_avg
-  - name: highest_mape
-    label: "Highest MAPE"
-    description: "Highest supplied MAPE in the period."
-    type: simple
-    type_params:
-      measure: mape_max
-  - name: actual_sales_units
-    label: "Actual sales units"
-    description: "Sum of actual sales units."
-    type: simple
-    type_params:
-      measure: actual_units_sum
-  - name: stockout_forecasts
-    label: "Stockout forecasts"
-    description: "Forecast records the source marked with a stockout."
-    type: simple
-    type_params:
-      measure: stockout_count
-  - name: high_error_forecasts
-    label: "High-error forecasts"
-    description: "Forecasts with a MAPE at or above the review threshold (20)."
-    type: simple
-    type_params:
-      measure: high_error_count
   - name: high_error_share
     label: "High-error share"
     description: "High-error forecasts divided by forecasts with a MAPE."
     type: ratio
-    type_params:
-      numerator: high_error_forecasts
-      denominator: forecasts_with_mape
+    numerator: high_error_forecasts
+    denominator: forecasts_with_mape
   - name: high_error_forecasts_vs_prior_year
     label: "High-error forecasts, change vs prior year"
     description: "High-error forecasts minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: high_error_forecasts
-          alias: current_period
-        - name: high_error_forecasts
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: high_error_forecasts
+        alias: current_period
+      - name: high_error_forecasts
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_forecast_error
@@ -233,6 +209,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('forecast__location_code')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_supply_chain__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `forecast__location_code`, `forecast__promotional_activity`. `metric_time` is the shared time axis, backed by `forecast_date`.
@@ -266,7 +244,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_supply_chain_forecasts`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_supply_chain_forecasts`.
 
 4. Query a metric in development:
 
@@ -369,7 +347,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Studio started before your credential was saved | **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_supply_chain_forecasts` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_supply_chain_forecasts` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_supply_chain__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `forecast_date` is null for those rows, or the time spine doesn't cover the dates | Check the `forecast_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

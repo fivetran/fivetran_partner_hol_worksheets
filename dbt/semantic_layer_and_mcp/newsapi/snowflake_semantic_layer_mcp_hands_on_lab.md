@@ -94,15 +94,87 @@ version: 2
 models:
   - name: sem_newsapi_articles
     description: "One row per article. Semantic Layer input built from fct_newsapi_articles."
+    semantic_model:
+      enabled: true
+      name: articles
+      description: "Articles synced from NewsAPI by Fivetran. Coverage is limited to the configured endpoints, filters and synced rows; it is not the complete news universe or a readership measure."
+      agg_time_dimension: published_date
     columns:
       - name: article_id
+        entity:
+          type: primary
+          name: article
         data_tests: [unique, not_null]
       - name: published_date
         description: "Date the article was published. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: category
+        description: "Source category from the sources directory."
+        dimension:
+          type: categorical
+      - name: language
+        description: "Source language."
+        dimension:
+          type: categorical
+      - name: country
+        description: "Source country."
+        dimension:
+          type: categorical
+      - name: source_name
+        description: "Publishing source."
+        dimension:
+          type: categorical
+      - name: directory_matched
+        description: "True when the article source was found in the sources directory."
+        dimension:
+          type: categorical
+      - name: short_title
+        description: "True when the title is shorter than the review threshold (40 characters)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: articles
+        label: "Articles"
+        description: "Number of distinct articles (by URL)."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: titled_articles
+        label: "Titled articles"
+        description: "Articles with a title. Denominator for short-title share."
+        type: simple
+        agg: count
+        expr: title_length
+      - name: sources
+        label: "Sources"
+        description: "Distinct publishing sources."
+        type: simple
+        agg: count_distinct
+        expr: source_key
+      - name: average_title_length
+        label: "Average title length"
+        description: "Average title length in characters."
+        type: simple
+        agg: average
+        expr: title_length
+      - name: matched_articles
+        label: "Directory-matched articles"
+        description: "Articles whose source is in the sources directory."
+        type: simple
+        agg: sum
+        expr: "case when directory_matched then 1 else 0 end"
+      - name: short_title_articles
+        label: "Short-title articles"
+        description: "Articles with a title shorter than the review threshold (40 characters)."
+        type: simple
+        agg: sum
+        expr: "case when short_title then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -111,122 +183,30 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: articles
-    description: "Articles synced from NewsAPI by Fivetran. Coverage is limited to the configured endpoints, filters and synced rows; it is not the complete news universe or a readership measure."
-    model: ref('sem_newsapi_articles')
-    defaults:
-      agg_time_dimension: published_date
-    entities:
-      - name: article
-        type: primary
-        expr: article_id
-    dimensions:
-      - name: published_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: category
-        type: categorical
-        description: "Source category from the sources directory."
-      - name: language
-        type: categorical
-        description: "Source language."
-      - name: country
-        type: categorical
-        description: "Source country."
-      - name: source_name
-        type: categorical
-        description: "Publishing source."
-      - name: directory_matched
-        type: categorical
-        description: "True when the article source was found in the sources directory."
-      - name: short_title
-        type: categorical
-        description: "True when the title is shorter than the review threshold (40 characters)."
-    measures:
-      - name: article_count
-        agg: sum
-        expr: "1"
-      - name: titled_count
-        agg: count
-        expr: title_length
-      - name: source_count
-        agg: count_distinct
-        expr: source_key
-      - name: title_length_avg
-        agg: average
-        expr: title_length
-      - name: matched_count
-        agg: sum
-        expr: "case when directory_matched then 1 else 0 end"
-      - name: short_title_count
-        agg: sum
-        expr: "case when short_title then 1 else 0 end"
-
 metrics:
-  - name: articles
-    label: "Articles"
-    description: "Number of distinct articles (by URL)."
-    type: simple
-    type_params:
-      measure: article_count
-  - name: titled_articles
-    label: "Titled articles"
-    description: "Articles with a title. Denominator for short-title share."
-    type: simple
-    type_params:
-      measure: titled_count
-  - name: sources
-    label: "Sources"
-    description: "Distinct publishing sources."
-    type: simple
-    type_params:
-      measure: source_count
-  - name: average_title_length
-    label: "Average title length"
-    description: "Average title length in characters."
-    type: simple
-    type_params:
-      measure: title_length_avg
-  - name: matched_articles
-    label: "Directory-matched articles"
-    description: "Articles whose source is in the sources directory."
-    type: simple
-    type_params:
-      measure: matched_count
   - name: directory_match_rate
     label: "Directory match rate"
     description: "Directory-matched articles divided by articles."
     type: ratio
-    type_params:
-      numerator: matched_articles
-      denominator: articles
-  - name: short_title_articles
-    label: "Short-title articles"
-    description: "Articles with a title shorter than the review threshold (40 characters)."
-    type: simple
-    type_params:
-      measure: short_title_count
+    numerator: matched_articles
+    denominator: articles
   - name: short_title_share
     label: "Short-title share"
     description: "Short-title articles divided by titled articles."
     type: ratio
-    type_params:
-      numerator: short_title_articles
-      denominator: titled_articles
+    numerator: short_title_articles
+    denominator: titled_articles
   - name: articles_vs_prior_week
     label: "Articles, change vs prior week"
     description: "Articles minus the same metric one week earlier. Use with a daily time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_week
-      metrics:
-        - name: articles
-          alias: current_period
-        - name: articles
-          offset_window: 1 week
-          alias: prior_week
+    expr: current_period - prior_week
+    input_metrics:
+      - name: articles
+        alias: current_period
+      - name: articles
+        offset_window: 1 week
+        alias: prior_week
 
 saved_queries:
   - name: daily_source_coverage
@@ -237,6 +217,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'day')"
         - "Dimension('article__category')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_newsapi__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `article__category`, `article__language`. `metric_time` is the shared time axis, backed by `published_date`.
@@ -270,7 +252,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_newsapi_articles`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_newsapi_articles`.
 
 4. Query a metric in development:
 
@@ -373,7 +355,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Studio started before your credential was saved | **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_newsapi_articles` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_newsapi_articles` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_newsapi__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `published_date` is null for those rows, or the time spine doesn't cover the dates | Check the `published_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |
