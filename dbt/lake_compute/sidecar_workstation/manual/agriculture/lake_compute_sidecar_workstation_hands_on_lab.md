@@ -252,12 +252,17 @@ Compute uses the same catalog integration to make the marts it builds visible in
      your **Snowflake Dev Database** with `_DEV` replaced by `_LANDING`. For example, if your
      Dev database is `LAB_DB_ACME_AB12CD34_JDOE_DEV`, create `LAB_DB_ACME_AB12CD34_JDOE_LANDING`.
 
-   > **Why this name?** The dbt project finds its sources in the database whose name matches
-   > its target with `_DEV` swapped for `_LANDING`. Your workstation's profile targets your
-   > Dev database, so with that name the project finds your sources without any change.
+   > **Why this name?** Unless `source_database` or `DBT_LANDING_DATABASE` is set
+   > (as in Team Mode when teammates target a shared landing database), the dbt project
+   > finds its sources in the database whose name matches your target and replaces `_DEV` with `_LANDING`.
+   > Using that name means the project finds your sources automatically.
 
-   > **Make both edits before running.** Running the unedited statement creates a default
-   > database named `CATALOG_DB_<group>`. If you ran it before editing, run
+   > **Three identifiers — do not mix them up:**
+   > - `WAREHOUSE = '<group_id>'` inside `REST_CONFIG`: your Polaris catalog warehouse ID — **keep as generated** (do not replace with your Snowflake compute warehouse `LAB_WH_...`).
+   > - `CATALOG = 'fivetran_catalog_<group_id>'`: your catalog integration name — **keep as generated**.
+   > - `CREATE DATABASE CATALOG_DB_<group_id>`: replace `CATALOG_DB_<group_id>` with your `_LANDING` database.
+
+   > **Make both edits before running.** Running the unedited statement leaves `{fivetran_delivered_schema_name}` unresolved and creates `CATALOG_DB_<group>`. If you ran it before editing, run
    > `DROP DATABASE CATALOG_DB_<group>;`, apply both edits, and run the statements again.
    >
    > **Do not click Fix on errors.** If Snowflake's error panel offers a **Fix** button
@@ -528,7 +533,7 @@ already set up on your Dev database.
    from Part 4 by itself.
 3. Under `models: agriculture_lab:`, change `staging` to `+materialized: table`, add
    `+table_format: iceberg`, keep `+schema: staging`, and add `marts` with
-   `+materialized: table`.
+   `+materialized: table` and `+adapter: lakecompute`.
 
 The result should look like this, with your schema in place of the placeholder:
 
@@ -554,6 +559,7 @@ models:
       +schema: staging
     marts:
       +materialized: table
+      +adapter: lakecompute
 ```
 
 ---

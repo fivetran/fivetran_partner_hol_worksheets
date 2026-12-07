@@ -190,23 +190,7 @@ dbtf build --select stg_customer_service__interactions
 
 **Business question:** Response-length review. Short responses are candidates for review, not evidence of poor quality. No sentiment or intent is inferred.
 
-Use these files:
-
-| File | Purpose |
-|---|---|
-| `models/marts/fct_customer_service_observations.sql` | Row-level fact view |
-| `models/marts/mart_customer_service_review_summary.sql` | Business-facing mart view |
-| `models/marts/_customer_service__addon_models.yml` | Model descriptions and generic data tests |
-| `tests/assert_customer_service_addon.sql` | Singular reconciliation test; returns rows only when an invariant fails |
-
-**Model requirements**
-
-- Build `fct_customer_service_observations` at one row per `interactions.id`. Use `ref('stg_customer_service__interactions')` and select the source key as `observation_id`.
-- Derive `group_key` from `category`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
-- Calculate `metric_value` from `length(response)` using safe numeric conversion. This measures response length in characters.
-- Preserve `synced_at`. Set `requires_review` to `metric_value < review_threshold`, initially 100. Missing metrics and their flags stay null; never silently turn them into zero or false.
-- Build `mart_customer_service_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
-- Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
+All target files, model requirements, and SQL constraints are combined below into a single copy-pasteable prompt:
 
 1. From your project directory, parse the project. Wizard reads the compiled project in
    `target/`, so it needs this first:
@@ -221,18 +205,26 @@ Use these files:
    wizard
    ```
 
-3. Paste the model requirements above, followed by this prompt, and press **Enter**:
+3. Copy and paste this complete prompt, and press **Enter**:
 
 ```text
 Inspect the existing customer_service staging models and source definitions first.
-Create only these four files:
-models/marts/fct_customer_service_observations.sql
-models/marts/mart_customer_service_review_summary.sql
-models/marts/_customer_service__addon_models.yml
-tests/assert_customer_service_addon.sql
+Business question: Response-length review. Short responses are candidates for review, not evidence of poor quality. No sentiment or intent is inferred.
+
+Create only these four files (purposes listed below):
+- models/marts/fct_customer_service_observations.sql: Row-level fact view
+- models/marts/mart_customer_service_review_summary.sql: Business-facing mart view
+- models/marts/_customer_service__addon_models.yml: Model descriptions and generic data tests
+- tests/assert_customer_service_addon.sql: Singular reconciliation test; returns rows only when an invariant fails
 
 Use BigQuery SQL and ref() dependencies, view materializations and built-in dbt tests.
-Follow the Model requirements immediately above (paste them with this prompt).
+Model requirements:
+- Build `fct_customer_service_observations` at one row per `interactions.id`. Use `ref('stg_customer_service__interactions')` and select the source key as `observation_id`.
+- Derive `group_key` from `category`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
+- Calculate `metric_value` from `length(response)` using safe numeric conversion. This measures response length in characters.
+- Preserve `synced_at`. Set `requires_review` to `metric_value < review_threshold`, initially 100. Missing metrics and their flags stay null; never silently turn them into zero or false.
+- Build `mart_customer_service_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
+- Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
 Read review_threshold from dbt_project.yml with var('review_threshold').
 This project runs on dbt Fusion v2: nest generic test parameters such as `to`
 and `field` under `arguments:` in YAML.

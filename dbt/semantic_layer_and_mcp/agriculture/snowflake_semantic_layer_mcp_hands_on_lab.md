@@ -94,15 +94,83 @@ version: 2
 models:
   - name: sem_agriculture_quotes
     description: "One row per coffee price quote. Semantic Layer input built from fct_agriculture_observations."
+    semantic_model:
+      enabled: true
+      name: coffee_quotes
+      description: "Daily coffee futures quotes synced by Fivetran. Prices are closing quotes in the source currency, not revenue."
+      agg_time_dimension: quote_date
     columns:
       - name: quote_id
+        entity:
+          type: primary
+          name: quote
         data_tests: [unique, not_null]
       - name: quote_date
         description: "Trading date of the quote. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: currency
+        description: "Quote currency. 'Unknown' when the source left it empty."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True when the closing price is at or above the review threshold (150)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: quotes
+        label: "Quotes"
+        description: "Number of daily quotes, priced or not."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: priced_quotes
+        label: "Priced quotes"
+        description: "Quotes that have a closing price. Denominator for review share."
+        type: simple
+        agg: count
+        expr: close_price
+      - name: average_close_price
+        label: "Average closing price"
+        description: "Unweighted average of daily closing prices in the source currency. Not a volume-weighted price."
+        type: simple
+        agg: average
+        expr: close_price
+      - name: highest_close_price
+        label: "Highest closing price"
+        description: "Highest daily closing price in the period."
+        type: simple
+        agg: max
+        expr: close_price
+      - name: lowest_close_price
+        label: "Lowest closing price"
+        description: "Lowest daily closing price in the period."
+        type: simple
+        agg: min
+        expr: close_price
+      - name: average_daily_range
+        label: "Average daily trading range"
+        description: "Average of (high - low) per trading day. A volatility indicator, not a forecast."
+        type: simple
+        agg: average
+        expr: "high_price - low_price"
+      - name: traded_volume
+        label: "Traded volume"
+        description: "Sum of daily traded volume as reported by the source."
+        type: simple
+        agg: sum
+        expr: traded_volume
+      - name: quotes_needing_review
+        label: "Quotes needing review"
+        description: "Quotes with a closing price at or above the review threshold (150). An illustrative monitoring flag, not a trading signal."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -111,121 +179,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: coffee_quotes
-    description: "Daily coffee futures quotes synced by Fivetran. Prices are closing quotes in the source currency, not revenue."
-    model: ref('sem_agriculture_quotes')
-    defaults:
-      agg_time_dimension: quote_date
-    entities:
-      - name: quote
-        type: primary
-        expr: quote_id
-    dimensions:
-      - name: quote_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: currency
-        type: categorical
-        description: "Quote currency. 'Unknown' when the source left it empty."
-      - name: requires_review
-        type: categorical
-        description: "True when the closing price is at or above the review threshold (150)."
-    measures:
-      - name: quote_count
-        agg: sum
-        expr: "1"
-      - name: priced_quote_count
-        agg: count
-        expr: close_price
-      - name: close_price_avg
-        agg: average
-        expr: close_price
-      - name: close_price_max
-        agg: max
-        expr: close_price
-      - name: close_price_min
-        agg: min
-        expr: close_price
-      - name: daily_range_avg
-        agg: average
-        expr: high_price - low_price
-      - name: traded_volume_sum
-        agg: sum
-        expr: traded_volume
-      - name: review_quote_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: quotes
-    label: "Quotes"
-    description: "Number of daily quotes, priced or not."
-    type: simple
-    type_params:
-      measure: quote_count
-  - name: priced_quotes
-    label: "Priced quotes"
-    description: "Quotes that have a closing price. Denominator for review share."
-    type: simple
-    type_params:
-      measure: priced_quote_count
-  - name: average_close_price
-    label: "Average closing price"
-    description: "Unweighted average of daily closing prices in the source currency. Not a volume-weighted price."
-    type: simple
-    type_params:
-      measure: close_price_avg
-  - name: highest_close_price
-    label: "Highest closing price"
-    description: "Highest daily closing price in the period."
-    type: simple
-    type_params:
-      measure: close_price_max
-  - name: lowest_close_price
-    label: "Lowest closing price"
-    description: "Lowest daily closing price in the period."
-    type: simple
-    type_params:
-      measure: close_price_min
-  - name: average_daily_range
-    label: "Average daily trading range"
-    description: "Average of (high - low) per trading day. A volatility indicator, not a forecast."
-    type: simple
-    type_params:
-      measure: daily_range_avg
-  - name: traded_volume
-    label: "Traded volume"
-    description: "Sum of daily traded volume as reported by the source."
-    type: simple
-    type_params:
-      measure: traded_volume_sum
-  - name: quotes_needing_review
-    label: "Quotes needing review"
-    description: "Quotes with a closing price at or above the review threshold (150). An illustrative monitoring flag, not a trading signal."
-    type: simple
-    type_params:
-      measure: review_quote_count
   - name: review_share
     label: "Review share"
     description: "Quotes needing review divided by priced quotes. Quotes without a price are excluded from the denominator."
     type: ratio
-    type_params:
-      numerator: quotes_needing_review
-      denominator: priced_quotes
+    numerator: quotes_needing_review
+    denominator: priced_quotes
   - name: quotes_needing_review_vs_prior_year
     label: "Quotes needing review, change vs prior year"
     description: "Quotes needing review minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: quotes_needing_review
-          alias: current_period
-        - name: quotes_needing_review
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: quotes_needing_review
+        alias: current_period
+      - name: quotes_needing_review
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_price_review
@@ -236,6 +207,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('quote__currency')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_agriculture__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `quote__currency`, `quote__requires_review`. `metric_time` is the shared time axis, backed by `quote_date`.
@@ -269,7 +242,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_agriculture_quotes`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_agriculture_quotes`.
 
 4. Query a metric in development:
 
@@ -372,7 +345,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Studio started before your credential was saved | **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_agriculture_quotes` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_agriculture_quotes` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_agriculture__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `quote_date` is null for those rows, or the time spine doesn't cover the dates | Check the `quote_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

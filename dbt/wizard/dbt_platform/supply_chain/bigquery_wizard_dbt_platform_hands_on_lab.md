@@ -80,37 +80,29 @@ dbt build --select stg_supply_chain__spl_records
 
 **Business question:** Forecast error review. Use the supplied MAPE, without averaging it into a weighted network error or a new forecast.
 
-Use these files:
+All target files, model requirements, and SQL constraints are combined below into a single copy-pasteable prompt:
 
-| File | Purpose |
-|---|---|
-| `models/marts/fct_supply_chain_observations.sql` | Row-level fact view |
-| `models/marts/mart_supply_chain_review_summary.sql` | Business-facing mart view |
-| `models/marts/_supply_chain__addon_models.yml` | Model descriptions and generic data tests |
-| `tests/assert_supply_chain_addon.sql` | Singular reconciliation test; returns rows only when an invariant fails |
+1. Open **dbt Wizard** in Studio and keep **Ask for approval** enabled.
+2. Copy and paste this complete prompt:
 
-**Model requirements**
+```text
+Inspect the existing supply_chain staging models and source definitions first.
+Business question: Forecast error review. Use the supplied MAPE, without averaging it into a weighted network error or a new forecast.
 
+Create only these four files (purposes listed below):
+- models/marts/fct_supply_chain_observations.sql: Row-level fact view
+- models/marts/mart_supply_chain_review_summary.sql: Business-facing mart view
+- models/marts/_supply_chain__addon_models.yml: Model descriptions and generic data tests
+- tests/assert_supply_chain_addon.sql: Singular reconciliation test; returns rows only when an invariant fails
+
+Use BigQuery SQL and ref() dependencies, view materializations and built-in dbt tests.
+Model requirements:
 - Build `fct_supply_chain_observations` at one row per `spl_records.record_id`. Use `ref('stg_supply_chain__spl_records')` and select the source key as `observation_id`.
 - Derive `group_key` from `location_code`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
 - Calculate `metric_value` from `forecast_accuracy_mape` using safe numeric conversion. This measures the record-level forecast MAPE percentage.
 - Preserve `synced_at`. Set `requires_review` to `metric_value >= review_threshold`, initially 20. Missing metrics and their flags stay null; never silently turn them into zero or false.
 - Build `mart_supply_chain_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
 - Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
-
-1. Open **dbt Wizard** in Studio and keep **Ask for approval** enabled.
-2. Paste the model requirements above followed by this prompt:
-
-```text
-Inspect the existing supply_chain staging models and source definitions first.
-Create only these four files:
-models/marts/fct_supply_chain_observations.sql
-models/marts/mart_supply_chain_review_summary.sql
-models/marts/_supply_chain__addon_models.yml
-tests/assert_supply_chain_addon.sql
-
-Use BigQuery SQL and ref() dependencies, view materializations and built-in dbt tests.
-Follow the Model requirements immediately above (paste them with this prompt).
 Read review_threshold from dbt_project.yml with var('review_threshold').
 This project runs on dbt Fusion v2: nest generic test parameters such as `to`
 and `field` under `arguments:` in YAML.

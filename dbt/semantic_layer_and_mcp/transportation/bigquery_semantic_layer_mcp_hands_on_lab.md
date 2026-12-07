@@ -96,15 +96,87 @@ version: 2
 models:
   - name: sem_transportation_airport_months
     description: "One row per carrier, airport and month. Semantic Layer input built from fct_transportation_observations."
+    semantic_model:
+      enabled: true
+      name: airport_months
+      description: "Monthly airline on-time statistics by carrier and airport, synced by Fivetran. Each row is an airport-month, not a flight."
+      agg_time_dimension: service_month
     columns:
       - name: airport_month_id
+        entity:
+          type: primary
+          name: airport_month
         data_tests: [unique, not_null]
       - name: service_month
         description: "First day of the reporting month (year and month). Rows without a parseable month are excluded from time-based metrics."
+        granularity: month
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: carrier_name
+        description: "Airline."
+        dimension:
+          type: categorical
+      - name: airport
+        description: "Airport code."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for high-delay airport-months: average delay per flight at or above the review threshold (10 minutes)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: airport_months
+        label: "Airport-months"
+        description: "Number of carrier/airport/month rows. Not flights."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: rated_airport_months
+        label: "Rated airport-months"
+        description: "Airport-months with an average delay. Denominator for high-delay share."
+        type: simple
+        agg: count
+        expr: average_delay_per_flight
+      - name: arriving_flights
+        label: "Arriving flights"
+        description: "Sum of arriving flights."
+        type: simple
+        agg: sum
+        expr: arriving_flights
+      - name: delayed_flights
+        label: "Delayed flights"
+        description: "Sum of flights arriving 15 or more minutes late."
+        type: simple
+        agg: sum
+        expr: delayed_flights
+      - name: delay_minutes
+        label: "Delay minutes"
+        description: "Sum of arrival delay minutes."
+        type: simple
+        agg: sum
+        expr: delay_minutes
+      - name: cancelled_flights
+        label: "Cancelled flights"
+        description: "Sum of cancelled flights."
+        type: simple
+        agg: sum
+        expr: cancelled_flights
+      - name: average_delay_per_flight_unweighted
+        label: "Average delay per flight (unweighted)"
+        description: "Average of each airport-month delay per flight. Every airport-month counts equally, so small airports weigh as much as hubs."
+        type: simple
+        agg: average
+        expr: average_delay_per_flight
+      - name: high_delay_airport_months
+        label: "High-delay airport-months"
+        description: "Airport-months with an average delay per flight at or above the review threshold (10 minutes)."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -113,131 +185,30 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: airport_months
-    description: "Monthly airline on-time statistics by carrier and airport, synced by Fivetran. Each row is an airport-month, not a flight."
-    model: ref('sem_transportation_airport_months')
-    defaults:
-      agg_time_dimension: service_month
-    entities:
-      - name: airport_month
-        type: primary
-        expr: airport_month_id
-    dimensions:
-      - name: service_month
-        type: time
-        type_params:
-          time_granularity: month
-      - name: carrier_name
-        type: categorical
-        description: "Airline."
-      - name: airport
-        type: categorical
-        description: "Airport code."
-      - name: requires_review
-        type: categorical
-        description: "True for high-delay airport-months: average delay per flight at or above the review threshold (10 minutes)."
-    measures:
-      - name: airport_month_count
-        agg: sum
-        expr: "1"
-      - name: rated_count
-        agg: count
-        expr: average_delay_per_flight
-      - name: delay_per_flight_avg
-        agg: average
-        expr: average_delay_per_flight
-      - name: arriving_flights_sum
-        agg: sum
-        expr: arriving_flights
-      - name: delayed_flights_sum
-        agg: sum
-        expr: delayed_flights
-      - name: delay_minutes_sum
-        agg: sum
-        expr: delay_minutes
-      - name: cancelled_flights_sum
-        agg: sum
-        expr: cancelled_flights
-      - name: high_delay_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: airport_months
-    label: "Airport-months"
-    description: "Number of carrier/airport/month rows. Not flights."
-    type: simple
-    type_params:
-      measure: airport_month_count
-  - name: rated_airport_months
-    label: "Rated airport-months"
-    description: "Airport-months with an average delay. Denominator for high-delay share."
-    type: simple
-    type_params:
-      measure: rated_count
-  - name: arriving_flights
-    label: "Arriving flights"
-    description: "Sum of arriving flights."
-    type: simple
-    type_params:
-      measure: arriving_flights_sum
-  - name: delayed_flights
-    label: "Delayed flights"
-    description: "Sum of flights arriving 15 or more minutes late."
-    type: simple
-    type_params:
-      measure: delayed_flights_sum
-  - name: delay_minutes
-    label: "Delay minutes"
-    description: "Sum of arrival delay minutes."
-    type: simple
-    type_params:
-      measure: delay_minutes_sum
-  - name: cancelled_flights
-    label: "Cancelled flights"
-    description: "Sum of cancelled flights."
-    type: simple
-    type_params:
-      measure: cancelled_flights_sum
   - name: delay_minutes_per_flight
     label: "Delay minutes per flight"
     description: "Delay minutes divided by arriving flights. Weighted by flights: the network-wide per-flight average."
     type: ratio
-    type_params:
-      numerator: delay_minutes
-      denominator: arriving_flights
-  - name: average_delay_per_flight_unweighted
-    label: "Average delay per flight (unweighted)"
-    description: "Average of each airport-month delay per flight. Every airport-month counts equally, so small airports weigh as much as hubs."
-    type: simple
-    type_params:
-      measure: delay_per_flight_avg
-  - name: high_delay_airport_months
-    label: "High-delay airport-months"
-    description: "Airport-months with an average delay per flight at or above the review threshold (10 minutes)."
-    type: simple
-    type_params:
-      measure: high_delay_count
+    numerator: delay_minutes
+    denominator: arriving_flights
   - name: high_delay_share
     label: "High-delay share"
     description: "High-delay airport-months divided by rated airport-months."
     type: ratio
-    type_params:
-      numerator: high_delay_airport_months
-      denominator: rated_airport_months
+    numerator: high_delay_airport_months
+    denominator: rated_airport_months
   - name: high_delay_airport_months_vs_prior_year
     label: "High-delay airport-months, change vs prior year"
     description: "High-delay airport-months minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: high_delay_airport_months
-          alias: current_period
-        - name: high_delay_airport_months
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: high_delay_airport_months
+        alias: current_period
+      - name: high_delay_airport_months
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_delay_review
@@ -248,6 +219,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('airport_month__carrier_name')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_transportation__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `airport_month__carrier_name`, `airport_month__airport`. `metric_time` is the shared time axis, backed by `service_month`.
@@ -282,7 +255,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_transportation_airport_months`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_transportation_airport_months`.
 
 4. Query a metric in development:
 
@@ -385,7 +358,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Your personal BigQuery credentials aren't saved, or Studio started before they were | Save them (edition Part 1), then **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_transportation_airport_months` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_transportation_airport_months` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_transportation__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `service_month` is null for those rows, or the time spine doesn't cover the dates | Check the `service_month` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

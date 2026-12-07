@@ -94,9 +94,81 @@ version: 2
 models:
   - name: sem_customer_service_interactions
     description: "One row per customer service interaction. Semantic Layer input built from fct_customer_service_observations."
+    semantic_model:
+      enabled: true
+      name: interactions
+      description: "Customer service interactions synced by Fivetran. No interaction date, sentiment or satisfaction score exists in the source."
+      agg_time_dimension: load_date
     columns:
       - name: interaction_id
+        entity:
+          type: primary
+          name: interaction
         data_tests: [unique, not_null]
+      - name: load_date
+        description: "Date Fivetran loaded the row. The source has no interaction date, so do not use this for trends."
+        granularity: day
+        dimension:
+          type: time
+      - name: category
+        description: "Interaction category."
+        dimension:
+          type: categorical
+      - name: intent
+        description: "Customer intent within the category."
+        dimension:
+          type: categorical
+      - name: flags
+        description: "Language-variation flags from the source dataset."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for short responses: fewer than the review threshold (100) characters."
+        dimension:
+          type: categorical
+    metrics:
+      - name: interactions
+        label: "Interactions"
+        description: "Number of interactions."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: measured_interactions
+        label: "Measured interactions"
+        description: "Interactions with a response. Denominator for short-response share."
+        type: simple
+        agg: count
+        expr: response_length
+      - name: intents
+        label: "Intents"
+        description: "Distinct customer intents."
+        type: simple
+        agg: count_distinct
+        expr: intent
+      - name: average_response_length
+        label: "Average response length"
+        description: "Average response length in characters."
+        type: simple
+        agg: average
+        expr: response_length
+      - name: shortest_response_length
+        label: "Shortest response length"
+        description: "Shortest response in characters."
+        type: simple
+        agg: min
+        expr: response_length
+      - name: average_instruction_length
+        label: "Average customer message length"
+        description: "Average length of the customer's message in characters."
+        type: simple
+        agg: average
+        expr: instruction_length
+      - name: short_responses
+        label: "Short responses"
+        description: "Responses shorter than the review threshold (100 characters). Candidates for review, not evidence of poor quality."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -105,118 +177,23 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: interactions
-    description: "Customer service interactions synced by Fivetran. No interaction date, sentiment or satisfaction score exists in the source."
-    model: ref('sem_customer_service_interactions')
-    defaults:
-      agg_time_dimension: load_date
-    entities:
-      - name: interaction
-        type: primary
-        expr: interaction_id
-    dimensions:
-      - name: load_date
-        type: time
-        description: "Date Fivetran loaded the row. The source has no interaction date, so do not use this for trends."
-        type_params:
-          time_granularity: day
-      - name: category
-        type: categorical
-        description: "Interaction category."
-      - name: intent
-        type: categorical
-        description: "Customer intent within the category."
-      - name: flags
-        type: categorical
-        description: "Language-variation flags from the source dataset."
-      - name: requires_review
-        type: categorical
-        description: "True for short responses: fewer than the review threshold (100) characters."
-    measures:
-      - name: interaction_count
-        agg: sum
-        expr: "1"
-      - name: measured_count
-        agg: count
-        expr: response_length
-      - name: response_length_avg
-        agg: average
-        expr: response_length
-      - name: response_length_min
-        agg: min
-        expr: response_length
-      - name: instruction_length_avg
-        agg: average
-        expr: instruction_length
-      - name: intent_count
-        agg: count_distinct
-        expr: intent
-      - name: short_response_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: interactions
-    label: "Interactions"
-    description: "Number of interactions."
-    type: simple
-    type_params:
-      measure: interaction_count
-  - name: measured_interactions
-    label: "Measured interactions"
-    description: "Interactions with a response. Denominator for short-response share."
-    type: simple
-    type_params:
-      measure: measured_count
-  - name: intents
-    label: "Intents"
-    description: "Distinct customer intents."
-    type: simple
-    type_params:
-      measure: intent_count
-  - name: average_response_length
-    label: "Average response length"
-    description: "Average response length in characters."
-    type: simple
-    type_params:
-      measure: response_length_avg
-  - name: shortest_response_length
-    label: "Shortest response length"
-    description: "Shortest response in characters."
-    type: simple
-    type_params:
-      measure: response_length_min
-  - name: average_instruction_length
-    label: "Average customer message length"
-    description: "Average length of the customer's message in characters."
-    type: simple
-    type_params:
-      measure: instruction_length_avg
-  - name: short_responses
-    label: "Short responses"
-    description: "Responses shorter than the review threshold (100 characters). Candidates for review, not evidence of poor quality."
-    type: simple
-    type_params:
-      measure: short_response_count
   - name: short_response_share
     label: "Short-response share"
     description: "Short responses divided by measured interactions."
     type: ratio
-    type_params:
-      numerator: short_responses
-      denominator: measured_interactions
+    numerator: short_responses
+    denominator: measured_interactions
   - name: response_to_message_ratio
     label: "Response-to-message length ratio"
     description: "Average response length divided by average customer message length. Above 1 means agents write more than customers."
     type: derived
-    type_params:
-      expr: average_response_length / average_instruction_length
-      metrics:
-        - name: average_response_length
-          alias: average_response_length
-        - name: average_instruction_length
-          alias: average_instruction_length
+    expr: average_response_length / average_instruction_length
+    input_metrics:
+      - name: average_response_length
+        alias: average_response_length
+      - name: average_instruction_length
+        alias: average_instruction_length
 
 saved_queries:
   - name: category_response_review
@@ -226,6 +203,8 @@ saved_queries:
       group_by:
         - "Dimension('interaction__category')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_customer_service__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `interaction__category`, `interaction__intent`. `metric_time` is the shared time axis, backed by `load_date`.
@@ -260,7 +239,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_customer_service_interactions`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_customer_service_interactions`.
 
 4. Query a metric in development:
 
@@ -363,7 +342,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Studio started before your credential was saved | **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_customer_service_interactions` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_customer_service_interactions` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_customer_service__semantic.yml` and re-run `dbt sl validate` |
 | Claude trends interactions by month | It used `load_date`, the only time column | Remind it the source has no interaction date; ask for a breakdown instead |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

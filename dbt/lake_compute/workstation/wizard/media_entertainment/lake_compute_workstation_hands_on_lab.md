@@ -463,24 +463,7 @@ Run every command from inside your project directory, in a terminal where your t
 
 **Business question:** Catalog vintage. This is catalog composition, not audience demand, popularity or revenue.
 
-Use these files:
-
-| File | Purpose |
-|---|---|
-| `models/marts/fct_media_entertainment_observations.sql` | Row-level fact table |
-| `models/marts/mart_media_entertainment_review_summary.sql` | Business-facing mart table |
-| `models/marts/_media_entertainment__addon_models.yml` | Model descriptions and generic data tests |
-| `tests/assert_media_entertainment_addon.sql` | Singular reconciliation test; returns rows only when an invariant fails |
-
-**Model requirements**
-
-- Build `fct_media_entertainment_observations` at one row per `netflix_titles.id`. Use `ref('stg_media_entertainment__netflix_titles')` and select the source key as `observation_id`.
-- Derive `group_key` from `type`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
-- Calculate `metric_value` from `release_year` using safe numeric conversion. This measures title release year.
-- Preserve `synced_at`. Set `requires_review` to `metric_value < review_threshold`, initially 2000. Missing metrics and their flags stay null; never silently turn them into zero or false.
-- Build `mart_media_entertainment_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
-- Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
-- Use these exact output column names on `mart_media_entertainment_review_summary`, because the aggregate checks later in this worksheet query them: `observation_count`, `measured_count`, `missing_metric_count`, `review_count`.
+All target files, model requirements, and SQL constraints are combined below into a single copy-pasteable prompt:
 
 1. From your project directory, parse the project. Wizard reads the compiled project in
    `target/`, so it needs this first:
@@ -495,15 +478,17 @@ Use these files:
    wizard
    ```
 
-3. Paste the model requirements above, followed by this prompt, and press **Enter**:
+3. Copy and paste this complete prompt, and press **Enter**:
 
 ```text
 Inspect the existing media_entertainment staging models and source definitions first.
-Create only these four files:
-models/marts/fct_media_entertainment_observations.sql
-models/marts/mart_media_entertainment_review_summary.sql
-models/marts/_media_entertainment__addon_models.yml
-tests/assert_media_entertainment_addon.sql
+Business question: Catalog vintage. This is catalog composition, not audience demand, popularity or revenue.
+
+Create only these four files (purposes listed below):
+- models/marts/fct_media_entertainment_observations.sql: Row-level fact table
+- models/marts/mart_media_entertainment_review_summary.sql: Business-facing mart table
+- models/marts/_media_entertainment__addon_models.yml: Model descriptions and generic data tests
+- tests/assert_media_entertainment_addon.sql: Singular reconciliation test; returns rows only when an invariant fails
 
 This project runs on Fivetran Lake Compute. Write DuckDB SQL with ref() dependencies,
 table materializations ({{ config(materialized='table') }}) and built-in dbt tests.
@@ -511,7 +496,14 @@ Lake Compute does not support views, pre- or post-hooks, grants or unit tests.
 Numeric source columns can arrive in the lake as text: convert them with
 try_cast(... as double) before arithmetic or comparisons, and use try_cast or
 try_strptime for dates and booleans.
-Follow the Model requirements immediately above (paste them with this prompt).
+Model requirements:
+- Build `fct_media_entertainment_observations` at one row per `netflix_titles.id`. Use `ref('stg_media_entertainment__netflix_titles')` and select the source key as `observation_id`.
+- Derive `group_key` from `type`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
+- Calculate `metric_value` from `release_year` using safe numeric conversion. This measures title release year.
+- Preserve `synced_at`. Set `requires_review` to `metric_value < review_threshold`, initially 2000. Missing metrics and their flags stay null; never silently turn them into zero or false.
+- Build `mart_media_entertainment_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
+- Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
+- Use these exact output column names on `mart_media_entertainment_review_summary`, because the aggregate checks later in this worksheet query them: `observation_count`, `measured_count`, `missing_metric_count`, `review_count`.
 Read review_threshold from dbt_project.yml with var('review_threshold').
 This project runs on dbt Fusion v2: nest generic test parameters such as `to`
 and `field` under `arguments:` in YAML.

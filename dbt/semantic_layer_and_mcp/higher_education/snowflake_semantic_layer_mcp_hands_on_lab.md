@@ -96,15 +96,85 @@ version: 2
 models:
   - name: sem_higher_education_engagement_records
     description: "One row per student engagement record. Semantic Layer input built from fct_higher_education_observations."
+    semantic_model:
+      enabled: true
+      name: engagement_records
+      description: "Student engagement records synced by Fivetran. Counts are records, not distinct students, unless a metric says otherwise. The threshold is illustrative, not an academic decision."
+      agg_time_dimension: enrollment_date
     columns:
       - name: engagement_record_id
+        entity:
+          type: primary
+          name: engagement_record
         data_tests: [unique, not_null]
       - name: enrollment_date
         description: "Enrollment date of the student on the record. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: major_code
+        description: "Major code."
+        dimension:
+          type: categorical
+      - name: academic_standing
+        description: "Academic standing on the record."
+        dimension:
+          type: categorical
+      - name: at_risk_flag
+        description: "At-risk flag supplied by the source."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for low engagement: score below the review threshold (40)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: engagement_records
+        label: "Engagement records"
+        description: "Number of engagement records. Not distinct students."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: scored_records
+        label: "Scored records"
+        description: "Records with an engagement score. Denominator for low-engagement share."
+        type: simple
+        agg: count
+        expr: engagement_score
+      - name: students
+        label: "Students"
+        description: "Distinct students with at least one record."
+        type: simple
+        agg: count_distinct
+        expr: student_id
+      - name: average_engagement_score
+        label: "Average engagement score"
+        description: "Unweighted average engagement score."
+        type: simple
+        agg: average
+        expr: engagement_score
+      - name: average_gpa
+        label: "Average GPA"
+        description: "Unweighted average current GPA across records."
+        type: simple
+        agg: average
+        expr: current_gpa
+      - name: average_course_completion_rate
+        label: "Average course completion rate"
+        description: "Unweighted average course completion rate."
+        type: simple
+        agg: average
+        expr: course_completion_rate
+      - name: low_engagement_records
+        label: "Low-engagement records"
+        description: "Records with an engagement score below the review threshold (40). An illustrative flag, not an academic decision."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -113,118 +183,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: engagement_records
-    description: "Student engagement records synced by Fivetran. Counts are records, not distinct students, unless a metric says otherwise. The threshold is illustrative, not an academic decision."
-    model: ref('sem_higher_education_engagement_records')
-    defaults:
-      agg_time_dimension: enrollment_date
-    entities:
-      - name: engagement_record
-        type: primary
-        expr: engagement_record_id
-    dimensions:
-      - name: enrollment_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: major_code
-        type: categorical
-        description: "Major code."
-      - name: academic_standing
-        type: categorical
-        description: "Academic standing on the record."
-      - name: at_risk_flag
-        type: categorical
-        description: "At-risk flag supplied by the source."
-      - name: requires_review
-        type: categorical
-        description: "True for low engagement: score below the review threshold (40)."
-    measures:
-      - name: record_count
-        agg: sum
-        expr: "1"
-      - name: scored_count
-        agg: count
-        expr: engagement_score
-      - name: student_count
-        agg: count_distinct
-        expr: student_id
-      - name: engagement_avg
-        agg: average
-        expr: engagement_score
-      - name: gpa_avg
-        agg: average
-        expr: current_gpa
-      - name: completion_rate_avg
-        agg: average
-        expr: course_completion_rate
-      - name: low_engagement_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: engagement_records
-    label: "Engagement records"
-    description: "Number of engagement records. Not distinct students."
-    type: simple
-    type_params:
-      measure: record_count
-  - name: scored_records
-    label: "Scored records"
-    description: "Records with an engagement score. Denominator for low-engagement share."
-    type: simple
-    type_params:
-      measure: scored_count
-  - name: students
-    label: "Students"
-    description: "Distinct students with at least one record."
-    type: simple
-    type_params:
-      measure: student_count
-  - name: average_engagement_score
-    label: "Average engagement score"
-    description: "Unweighted average engagement score."
-    type: simple
-    type_params:
-      measure: engagement_avg
-  - name: average_gpa
-    label: "Average GPA"
-    description: "Unweighted average current GPA across records."
-    type: simple
-    type_params:
-      measure: gpa_avg
-  - name: average_course_completion_rate
-    label: "Average course completion rate"
-    description: "Unweighted average course completion rate."
-    type: simple
-    type_params:
-      measure: completion_rate_avg
-  - name: low_engagement_records
-    label: "Low-engagement records"
-    description: "Records with an engagement score below the review threshold (40). An illustrative flag, not an academic decision."
-    type: simple
-    type_params:
-      measure: low_engagement_count
   - name: low_engagement_share
     label: "Low-engagement share"
     description: "Low-engagement records divided by scored records."
     type: ratio
-    type_params:
-      numerator: low_engagement_records
-      denominator: scored_records
+    numerator: low_engagement_records
+    denominator: scored_records
   - name: low_engagement_records_vs_prior_year
     label: "Low-engagement records, change vs prior year"
     description: "Low-engagement records minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: low_engagement_records
-          alias: current_period
-        - name: low_engagement_records
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: low_engagement_records
+        alias: current_period
+      - name: low_engagement_records
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_engagement_review
@@ -235,6 +211,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('engagement_record__major_code')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_higher_education__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `engagement_record__major_code`, `engagement_record__academic_standing`. `metric_time` is the shared time axis, backed by `enrollment_date`.
@@ -268,7 +246,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_higher_education_engagement_records`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_higher_education_engagement_records`.
 
 4. Query a metric in development:
 
@@ -371,7 +349,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Studio started before your credential was saved | **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_higher_education_engagement_records` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_higher_education_engagement_records` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_higher_education__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `enrollment_date` is null for those rows, or the time spine doesn't cover the dates | Check the `enrollment_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

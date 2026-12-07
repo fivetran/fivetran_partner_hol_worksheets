@@ -256,12 +256,17 @@ Compute uses the same catalog integration to make the marts it builds visible in
      your **Snowflake Dev Database** with `_DEV` replaced by `_LANDING`. For example, if your
      Dev database is `LAB_DB_ACME_AB12CD34_JDOE_DEV`, create `LAB_DB_ACME_AB12CD34_JDOE_LANDING`.
 
-   > **Why this name?** The dbt project finds its sources in the database whose name matches
-   > its target with `_DEV` or `_PROD` swapped for `_LANDING`. Using that name means the same
-   > project works in Studio and in the Production job without any change.
+   > **Why this name?** Unless `source_database` or `DBT_LANDING_DATABASE` is set
+   > (as in Team Mode when teammates target a shared landing database), the dbt project
+   > finds its sources in the database whose name matches your target and swaps `_DEV` or `_PROD` for `_LANDING`.
+   > Using that name means the project finds your sources automatically.
 
-   > **Make both edits before running.** Running the unedited statement creates a default
-   > database named `CATALOG_DB_<group>`. If you ran it before editing, run
+   > **Three identifiers — do not mix them up:**
+   > - `WAREHOUSE = '<group_id>'` inside `REST_CONFIG`: your Polaris catalog warehouse ID — **keep as generated** (do not replace with your Snowflake compute warehouse `LAB_WH_...`).
+   > - `CATALOG = 'fivetran_catalog_<group_id>'`: your catalog integration name — **keep as generated**.
+   > - `CREATE DATABASE CATALOG_DB_<group_id>`: replace `CATALOG_DB_<group_id>` with your `_LANDING` database.
+
+   > **Make both edits before running.** Running the unedited statement leaves `{fivetran_delivered_schema_name}` unresolved and creates `CATALOG_DB_<group>`. If you ran it before editing, run
    > `DROP DATABASE CATALOG_DB_<group>;`, apply both edits, and run the statements again.
    >
    > **Do not click Fix on errors.** If Snowflake's error panel offers a **Fix** button
@@ -444,7 +449,7 @@ already set up on your Dev and Prod databases.
    from Part 4 by itself.
 3. Under `models: retail_lab:`, change `staging` to `+materialized: table`, add
    `+table_format: iceberg`, keep `+schema: staging`, and add `marts` with
-   `+materialized: table`.
+   `+materialized: table` and `+adapter: lakecompute`.
 
 The result should look like this, with your schema in place of the placeholder:
 
@@ -470,6 +475,7 @@ models:
       +schema: staging
     marts:
       +materialized: table
+      +adapter: lakecompute
 ```
 
 4. Open the **Commands** tab in the bottom panel (Studio opens on the **dbt Wizard** tab
@@ -520,35 +526,21 @@ in the schema `dbt_<firstname>_<lastname>_staging`.
 
 **Business question:** Retail inventory priorities. The latest observation per product/store is historical inventory, not a demand forecast.
 
-Use these files:
-
-| File | Purpose |
-|---|---|
-| `models/marts/fct_retail_inventory_weekly.sql` | Row-level fact table, built on Lake Compute |
-| `models/marts/mart_retail_inventory_priorities.sql` | Business-facing mart table, built on Lake Compute |
-| `models/marts/_retail__addon_models.yml` | Model descriptions and generic data tests |
-| `tests/assert_retail_addon.sql` | Singular reconciliation test; returns rows only when an invariant fails |
-
-**Model requirements**
-
-- Build `fct_retail_inventory_weekly` at one row per `row_id`. Left join products on `product_id` and stores on `store_id`; preserve the weekly input count.
-- Include product/store names, category, region, stock, sales, days of supply, synced timestamp, typed inventory date and anomaly flag. Use safe date/boolean conversions for the chosen destination. Add `review_threshold` (initially 0 days) to the product's lead time.
-- Build `mart_retail_inventory_priorities` from the fact. Select the latest date per product/store, with `row_id` ascending as a deterministic tie-breaker. Use a null-aware structured encoding of both IDs before hashing the product/store key.
-- Carry the relevant fact columns through and calculate `needs_replenishment` as days of supply less than adjusted lead time. Do not use today's date to filter historical data.
-- Test unique/non-null weekly row IDs and latest keys, product/store relationships, typed dates/flags, latest-to-weekly row relationships and non-null replenishment inputs. Add a singular test for weekly row preservation, one latest row per pair and correct latest dates.
-- Use these exact output column names on `mart_retail_inventory_priorities`, because the aggregate checks later in this worksheet query them: `product_store_key`, `needs_replenishment`, `inventory_date`.
+All target files, model requirements, and SQL constraints are combined below into a single copy-pasteable prompt:
 
 1. Open **dbt Wizard** in Studio (the **dbt Wizard** tab next to **Commands**) and keep
    **Ask for approval** on, so Wizard asks before it changes any file.
-2. Start a new chat. Paste the model requirements above, followed by this prompt:
+2. Start a new chat. Copy and paste this complete prompt:
 
 ```text
 Inspect the existing retail staging models and source definitions first.
-Create only these four files:
-models/marts/fct_retail_inventory_weekly.sql
-models/marts/mart_retail_inventory_priorities.sql
-models/marts/_retail__addon_models.yml
-tests/assert_retail_addon.sql
+Business question: Retail inventory priorities. The latest observation per product/store is historical inventory, not a demand forecast.
+
+Create only these four files (purposes listed below):
+- models/marts/fct_retail_inventory_weekly.sql: Row-level fact table, built on Lake Compute
+- models/marts/mart_retail_inventory_priorities.sql: Business-facing mart table, built on Lake Compute
+- models/marts/_retail__addon_models.yml: Model descriptions and generic data tests
+- tests/assert_retail_addon.sql: Singular reconciliation test; returns rows only when an invariant fails
 
 This project uses two adapters. The staging models run on Snowflake as Iceberg
 tables. Both marts run on Fivetran Lake Compute: start each mart with
@@ -558,7 +550,13 @@ Lake Compute does not support views, pre- or post-hooks, grants or unit tests.
 Numeric source columns can arrive in the lake as text: convert them with
 try_cast(... as double) before arithmetic or comparisons, and use try_cast or
 try_strptime for dates and booleans.
-Follow the Model requirements immediately above (paste them with this prompt).
+Model requirements:
+- Build `fct_retail_inventory_weekly` at one row per `row_id`. Left join products on `product_id` and stores on `store_id`; preserve the weekly input count.
+- Include product/store names, category, region, stock, sales, days of supply, synced timestamp, typed inventory date and anomaly flag. Use safe date/boolean conversions for the chosen destination. Add `review_threshold` (initially 0 days) to the product's lead time.
+- Build `mart_retail_inventory_priorities` from the fact. Select the latest date per product/store, with `row_id` ascending as a deterministic tie-breaker. Use a null-aware structured encoding of both IDs before hashing the product/store key.
+- Carry the relevant fact columns through and calculate `needs_replenishment` as days of supply less than adjusted lead time. Do not use today's date to filter historical data.
+- Test unique/non-null weekly row IDs and latest keys, product/store relationships, typed dates/flags, latest-to-weekly row relationships and non-null replenishment inputs. Add a singular test for weekly row preservation, one latest row per pair and correct latest dates.
+- Use these exact output column names on `mart_retail_inventory_priorities`, because the aggregate checks later in this worksheet query them: `product_store_key`, `needs_replenishment`, `inventory_date`.
 Read review_threshold from dbt_project.yml with var('review_threshold').
 This project runs on dbt Fusion v2: nest generic test parameters such as `to`
 and `field` under `arguments:` in YAML.

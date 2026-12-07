@@ -79,37 +79,29 @@ dbt build --select stg_higher_education__hed_records
 
 **Business question:** Student engagement review. Count observations, not distinct students; the illustrative threshold is not an academic decision.
 
-Use these files:
+All target files, model requirements, and SQL constraints are combined below into a single copy-pasteable prompt:
 
-| File | Purpose |
-|---|---|
-| `models/marts/fct_higher_education_observations.sql` | Row-level fact view |
-| `models/marts/mart_higher_education_review_summary.sql` | Business-facing mart view |
-| `models/marts/_higher_education__addon_models.yml` | Model descriptions and generic data tests |
-| `tests/assert_higher_education_addon.sql` | Singular reconciliation test; returns rows only when an invariant fails |
+1. Open **dbt Wizard** in Studio and keep **Ask for approval** enabled.
+2. Copy and paste this complete prompt:
 
-**Model requirements**
+```text
+Inspect the existing higher_education staging models and source definitions first.
+Business question: Student engagement review. Count observations, not distinct students; the illustrative threshold is not an academic decision.
 
+Create only these four files (purposes listed below):
+- models/marts/fct_higher_education_observations.sql: Row-level fact view
+- models/marts/mart_higher_education_review_summary.sql: Business-facing mart view
+- models/marts/_higher_education__addon_models.yml: Model descriptions and generic data tests
+- tests/assert_higher_education_addon.sql: Singular reconciliation test; returns rows only when an invariant fails
+
+Use Snowflake SQL and ref() dependencies, view materializations and built-in dbt tests.
+Model requirements:
 - Build `fct_higher_education_observations` at one row per `hed_records.record_id`. Use `ref('stg_higher_education__hed_records')` and select the source key as `observation_id`.
 - Derive `group_key` from `major_code`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
 - Calculate `metric_value` from `engagement_score` using safe numeric conversion. This measures the record-level engagement score.
 - Preserve `synced_at`. Set `requires_review` to `metric_value < review_threshold`, initially 40. Missing metrics and their flags stay null; never silently turn them into zero or false.
 - Build `mart_higher_education_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
 - Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
-
-1. Open **dbt Wizard** in Studio and keep **Ask for approval** enabled.
-2. Paste the model requirements above followed by this prompt:
-
-```text
-Inspect the existing higher_education staging models and source definitions first.
-Create only these four files:
-models/marts/fct_higher_education_observations.sql
-models/marts/mart_higher_education_review_summary.sql
-models/marts/_higher_education__addon_models.yml
-tests/assert_higher_education_addon.sql
-
-Use Snowflake SQL and ref() dependencies, view materializations and built-in dbt tests.
-Follow the Model requirements immediately above (paste them with this prompt).
 Read review_threshold from dbt_project.yml with var('review_threshold').
 This project runs on dbt Fusion v2: nest generic test parameters such as `to`
 and `field` under `arguments:` in YAML.

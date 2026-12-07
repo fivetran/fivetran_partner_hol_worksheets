@@ -79,37 +79,29 @@ dbt build --select stg_transportation__airline_delays
 
 **Business question:** Arrival delay review. The summary mean is unweighted across airport-month observations, not a network-wide per-flight average.
 
-Use these files:
+All target files, model requirements, and SQL constraints are combined below into a single copy-pasteable prompt:
 
-| File | Purpose |
-|---|---|
-| `models/marts/fct_transportation_observations.sql` | Row-level fact view |
-| `models/marts/mart_transportation_review_summary.sql` | Business-facing mart view |
-| `models/marts/_transportation__addon_models.yml` | Model descriptions and generic data tests |
-| `tests/assert_transportation_addon.sql` | Singular reconciliation test; returns rows only when an invariant fails |
+1. Open **dbt Wizard** in Studio and keep **Ask for approval** enabled.
+2. Copy and paste this complete prompt:
 
-**Model requirements**
+```text
+Inspect the existing transportation staging models and source definitions first.
+Business question: Arrival delay review. The summary mean is unweighted across airport-month observations, not a network-wide per-flight average.
 
+Create only these four files (purposes listed below):
+- models/marts/fct_transportation_observations.sql: Row-level fact view
+- models/marts/mart_transportation_review_summary.sql: Business-facing mart view
+- models/marts/_transportation__addon_models.yml: Model descriptions and generic data tests
+- tests/assert_transportation_addon.sql: Singular reconciliation test; returns rows only when an invariant fails
+
+Use Snowflake SQL and ref() dependencies, view materializations and built-in dbt tests.
+Model requirements:
 - Build `fct_transportation_observations` at one row per `airline_delays.id`. Use `ref('stg_transportation__airline_delays')` and select the source key as `observation_id`.
 - Derive `group_key` from `carrier_name`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
 - Calculate `metric_value` from `arr_delay / nullif(arr_flights, 0)` using safe numeric conversion. Convert arithmetic inputs before calculating. Division by zero must produce null. This measures delay minutes per arriving flight for each carrier/airport/month.
 - Preserve `synced_at`. Set `requires_review` to `metric_value >= review_threshold`, initially 10. Missing metrics and their flags stay null; never silently turn them into zero or false.
 - Build `mart_transportation_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
 - Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
-
-1. Open **dbt Wizard** in Studio and keep **Ask for approval** enabled.
-2. Paste the model requirements above followed by this prompt:
-
-```text
-Inspect the existing transportation staging models and source definitions first.
-Create only these four files:
-models/marts/fct_transportation_observations.sql
-models/marts/mart_transportation_review_summary.sql
-models/marts/_transportation__addon_models.yml
-tests/assert_transportation_addon.sql
-
-Use Snowflake SQL and ref() dependencies, view materializations and built-in dbt tests.
-Follow the Model requirements immediately above (paste them with this prompt).
 Read review_threshold from dbt_project.yml with var('review_threshold').
 This project runs on dbt Fusion v2: nest generic test parameters such as `to`
 and `field` under `arguments:` in YAML.

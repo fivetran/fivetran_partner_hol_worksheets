@@ -190,23 +190,7 @@ dbtf build --select stg_healthcare__claims
 
 **Business question:** Claim payment reconciliation. Overpayment candidates are data-review flags, not clinical or reimbursement determinations. Negative gaps are retained.
 
-Use these files:
-
-| File | Purpose |
-|---|---|
-| `models/marts/fct_healthcare_observations.sql` | Row-level fact view |
-| `models/marts/mart_healthcare_review_summary.sql` | Business-facing mart view |
-| `models/marts/_healthcare__addon_models.yml` | Model descriptions and generic data tests |
-| `tests/assert_healthcare_addon.sql` | Singular reconciliation test; returns rows only when an invariant fails |
-
-**Model requirements**
-
-- Build `fct_healthcare_observations` at one row per `claims.claim_id`. Use `ref('stg_healthcare__claims')` and select the source key as `observation_id`.
-- Derive `group_key` from `payer_id`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
-- Calculate `metric_value` from `paid_amount - billed_amount` using safe numeric conversion. Convert arithmetic inputs before calculating. This measures paid amount minus billed amount.
-- Preserve `synced_at`. Set `requires_review` to `metric_value > review_threshold`, initially 0. Missing metrics and their flags stay null; never silently turn them into zero or false.
-- Build `mart_healthcare_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
-- Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
+All target files, model requirements, and SQL constraints are combined below into a single copy-pasteable prompt:
 
 1. From your project directory, parse the project. Wizard reads the compiled project in
    `target/`, so it needs this first:
@@ -221,18 +205,26 @@ Use these files:
    wizard
    ```
 
-3. Paste the model requirements above, followed by this prompt, and press **Enter**:
+3. Copy and paste this complete prompt, and press **Enter**:
 
 ```text
 Inspect the existing healthcare staging models and source definitions first.
-Create only these four files:
-models/marts/fct_healthcare_observations.sql
-models/marts/mart_healthcare_review_summary.sql
-models/marts/_healthcare__addon_models.yml
-tests/assert_healthcare_addon.sql
+Business question: Claim payment reconciliation. Overpayment candidates are data-review flags, not clinical or reimbursement determinations. Negative gaps are retained.
+
+Create only these four files (purposes listed below):
+- models/marts/fct_healthcare_observations.sql: Row-level fact view
+- models/marts/mart_healthcare_review_summary.sql: Business-facing mart view
+- models/marts/_healthcare__addon_models.yml: Model descriptions and generic data tests
+- tests/assert_healthcare_addon.sql: Singular reconciliation test; returns rows only when an invariant fails
 
 Use BigQuery SQL and ref() dependencies, view materializations and built-in dbt tests.
-Follow the Model requirements immediately above (paste them with this prompt).
+Model requirements:
+- Build `fct_healthcare_observations` at one row per `claims.claim_id`. Use `ref('stg_healthcare__claims')` and select the source key as `observation_id`.
+- Derive `group_key` from `payer_id`: use `missing:` for null and `value:` plus its string value otherwise. Keep `group_name` as the display string, using `Unknown` for null. Distinguish a real value named Unknown from a missing value through the key.
+- Calculate `metric_value` from `paid_amount - billed_amount` using safe numeric conversion. Convert arithmetic inputs before calculating. This measures paid amount minus billed amount.
+- Preserve `synced_at`. Set `requires_review` to `metric_value > review_threshold`, initially 0. Missing metrics and their flags stay null; never silently turn them into zero or false.
+- Build `mart_healthcare_review_summary` from the fact at one row per `group_key`. Include group name, total observations, measured observations, missing metric count, review count, unweighted mean metric and review share. Divide review count by measured observations with a zero-safe denominator and decimal arithmetic.
+- Test unique/non-null observation IDs and group keys, observation-to-staging key relationships and non-null counts. Add a singular test for source/fact row preservation, summary row-count reconciliation, measured + missing = total and review count no greater than measured count. Legitimately missing metrics must remain visible, not fail a blanket non-null test.
 Read review_threshold from dbt_project.yml with var('review_threshold').
 This project runs on dbt Fusion v2: nest generic test parameters such as `to`
 and `field` under `arguments:` in YAML.

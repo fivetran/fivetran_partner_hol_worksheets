@@ -192,22 +192,7 @@ dbtf build --select stg_retail__inv_weekly_data stg_retail__inv_products stg_ret
 
 **Business question:** Retail inventory priorities. The latest observation per product/store is historical inventory, not a demand forecast.
 
-Use these files:
-
-| File | Purpose |
-|---|---|
-| `models/marts/fct_retail_inventory_weekly.sql` | Row-level fact view |
-| `models/marts/mart_retail_inventory_priorities.sql` | Business-facing mart view |
-| `models/marts/_retail__addon_models.yml` | Model descriptions and generic data tests |
-| `tests/assert_retail_addon.sql` | Singular reconciliation test; returns rows only when an invariant fails |
-
-**Model requirements**
-
-- Build `fct_retail_inventory_weekly` at one row per `row_id`. Left join products on `product_id` and stores on `store_id`; preserve the weekly input count.
-- Include product/store names, category, region, stock, sales, days of supply, synced timestamp, typed inventory date and anomaly flag. Use safe date/boolean conversions for the chosen destination. Add `review_threshold` (initially 0 days) to the product's lead time.
-- Build `mart_retail_inventory_priorities` from the fact. Select the latest date per product/store, with `row_id` ascending as a deterministic tie-breaker. Use a null-aware structured encoding of both IDs before hashing the product/store key.
-- Carry the relevant fact columns through and calculate `needs_replenishment` as days of supply less than adjusted lead time. Do not use today's date to filter historical data.
-- Test unique/non-null weekly row IDs and latest keys, product/store relationships, typed dates/flags, latest-to-weekly row relationships and non-null replenishment inputs. Add a singular test for weekly row preservation, one latest row per pair and correct latest dates.
+All target files, model requirements, and SQL constraints are combined below into a single copy-pasteable prompt:
 
 1. From your project directory, parse the project. Wizard reads the compiled project in
    `target/`, so it needs this first:
@@ -222,18 +207,25 @@ Use these files:
    wizard
    ```
 
-3. Paste the model requirements above, followed by this prompt, and press **Enter**:
+3. Copy and paste this complete prompt, and press **Enter**:
 
 ```text
 Inspect the existing retail staging models and source definitions first.
-Create only these four files:
-models/marts/fct_retail_inventory_weekly.sql
-models/marts/mart_retail_inventory_priorities.sql
-models/marts/_retail__addon_models.yml
-tests/assert_retail_addon.sql
+Business question: Retail inventory priorities. The latest observation per product/store is historical inventory, not a demand forecast.
+
+Create only these four files (purposes listed below):
+- models/marts/fct_retail_inventory_weekly.sql: Row-level fact view
+- models/marts/mart_retail_inventory_priorities.sql: Business-facing mart view
+- models/marts/_retail__addon_models.yml: Model descriptions and generic data tests
+- tests/assert_retail_addon.sql: Singular reconciliation test; returns rows only when an invariant fails
 
 Use Snowflake SQL and ref() dependencies, view materializations and built-in dbt tests.
-Follow the Model requirements immediately above (paste them with this prompt).
+Model requirements:
+- Build `fct_retail_inventory_weekly` at one row per `row_id`. Left join products on `product_id` and stores on `store_id`; preserve the weekly input count.
+- Include product/store names, category, region, stock, sales, days of supply, synced timestamp, typed inventory date and anomaly flag. Use safe date/boolean conversions for the chosen destination. Add `review_threshold` (initially 0 days) to the product's lead time.
+- Build `mart_retail_inventory_priorities` from the fact. Select the latest date per product/store, with `row_id` ascending as a deterministic tie-breaker. Use a null-aware structured encoding of both IDs before hashing the product/store key.
+- Carry the relevant fact columns through and calculate `needs_replenishment` as days of supply less than adjusted lead time. Do not use today's date to filter historical data.
+- Test unique/non-null weekly row IDs and latest keys, product/store relationships, typed dates/flags, latest-to-weekly row relationships and non-null replenishment inputs. Add a singular test for weekly row preservation, one latest row per pair and correct latest dates.
 Read review_threshold from dbt_project.yml with var('review_threshold').
 This project runs on dbt Fusion v2: nest generic test parameters such as `to`
 and `field` under `arguments:` in YAML.

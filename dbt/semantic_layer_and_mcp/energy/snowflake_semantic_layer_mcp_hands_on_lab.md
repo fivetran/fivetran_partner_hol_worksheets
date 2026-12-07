@@ -117,15 +117,90 @@ version: 2
 models:
   - name: sem_energy_commodity_quotes
     description: "One row per trading day and commodity. Semantic Layer input built from stg_energy__commodity_prices and fct_energy_observations."
+    semantic_model:
+      enabled: true
+      name: commodity_quotes
+      description: "Daily commodity prices synced by Fivetran, one row per day and commodity. Each commodity has its own unit (for example per barrel or per bushel), so compare a commodity only with itself."
+      agg_time_dimension: quote_date
     columns:
       - name: commodity_quote_id
+        entity:
+          type: primary
+          name: commodity_quote
         data_tests: [unique, not_null]
       - name: quote_date
         description: "Date of the commodity quote. Rows without a parseable date are excluded from time-based metrics."
+        granularity: day
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: commodity
+        description: "Commodity code, for example wti_crude or brent_crude."
+        dimension:
+          type: categorical
+      - name: commodity_group
+        description: "Energy, Metals or Grains."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "WTI rows only: true when the WTI price is at or above the review threshold (70). Empty for other commodities."
+        dimension:
+          type: categorical
+    metrics:
+      - name: quotes
+        label: "Quotes"
+        description: "Number of daily commodity quotes with a price."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: average_price
+        label: "Average price"
+        description: "Unweighted average daily price in each commodity's own unit. Only meaningful when grouped by commodity."
+        type: simple
+        agg: average
+        expr: price
+      - name: highest_price
+        label: "Highest price"
+        description: "Highest daily price in each commodity's own unit. Group by commodity."
+        type: simple
+        agg: max
+        expr: price
+      - name: lowest_price
+        label: "Lowest price"
+        description: "Lowest daily price in each commodity's own unit. Group by commodity."
+        type: simple
+        agg: min
+        expr: price
+      - name: wti_average_price
+        label: "WTI average price"
+        description: "Average daily WTI crude price."
+        type: simple
+        agg: average
+        expr: price
+        filter: "{{ Dimension('commodity_quote__commodity') }} = 'wti_crude'"
+      - name: brent_average_price
+        label: "Brent average price"
+        description: "Average daily Brent crude price."
+        type: simple
+        agg: average
+        expr: price
+        filter: "{{ Dimension('commodity_quote__commodity') }} = 'brent_crude'"
+      - name: wti_quotes
+        label: "WTI quotes"
+        description: "Daily WTI quotes with a price. Denominator for WTI review share."
+        type: simple
+        agg: sum
+        expr: "1"
+        filter: "{{ Dimension('commodity_quote__commodity') }} = 'wti_crude'"
+      - name: wti_quotes_needing_review
+        label: "WTI quotes needing review"
+        description: "WTI quotes at or above the review threshold (70). An illustrative monitoring flag, not a trading signal."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -134,129 +209,34 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: commodity_quotes
-    description: "Daily commodity prices synced by Fivetran, one row per day and commodity. Each commodity has its own unit (for example per barrel or per bushel), so compare a commodity only with itself."
-    model: ref('sem_energy_commodity_quotes')
-    defaults:
-      agg_time_dimension: quote_date
-    entities:
-      - name: commodity_quote
-        type: primary
-        expr: commodity_quote_id
-    dimensions:
-      - name: quote_date
-        type: time
-        type_params:
-          time_granularity: day
-      - name: commodity
-        type: categorical
-        description: "Commodity code, for example wti_crude or brent_crude."
-      - name: commodity_group
-        type: categorical
-        description: "Energy, Metals or Grains."
-      - name: requires_review
-        type: categorical
-        description: "WTI rows only: true when the WTI price is at or above the review threshold (70). Empty for other commodities."
-    measures:
-      - name: quote_count
-        agg: sum
-        expr: "1"
-      - name: price_avg
-        agg: average
-        expr: price
-      - name: price_max
-        agg: max
-        expr: price
-      - name: price_min
-        agg: min
-        expr: price
-      - name: wti_review_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: quotes
-    label: "Quotes"
-    description: "Number of daily commodity quotes with a price."
-    type: simple
-    type_params:
-      measure: quote_count
-  - name: average_price
-    label: "Average price"
-    description: "Unweighted average daily price in each commodity's own unit. Only meaningful when grouped by commodity."
-    type: simple
-    type_params:
-      measure: price_avg
-  - name: highest_price
-    label: "Highest price"
-    description: "Highest daily price in each commodity's own unit. Group by commodity."
-    type: simple
-    type_params:
-      measure: price_max
-  - name: lowest_price
-    label: "Lowest price"
-    description: "Lowest daily price in each commodity's own unit. Group by commodity."
-    type: simple
-    type_params:
-      measure: price_min
-  - name: wti_average_price
-    label: "WTI average price"
-    description: "Average daily WTI crude price."
-    type: simple
-    filter: "{{ Dimension('commodity_quote__commodity') }} = 'wti_crude'"
-    type_params:
-      measure: price_avg
-  - name: brent_average_price
-    label: "Brent average price"
-    description: "Average daily Brent crude price."
-    type: simple
-    filter: "{{ Dimension('commodity_quote__commodity') }} = 'brent_crude'"
-    type_params:
-      measure: price_avg
   - name: brent_wti_spread
     label: "Brent-WTI spread"
     description: "Brent average price minus WTI average price for the period. Positive means Brent traded above WTI."
     type: derived
-    type_params:
-      expr: brent - wti
-      metrics:
-        - name: brent_average_price
-          alias: brent
-        - name: wti_average_price
-          alias: wti
-  - name: wti_quotes
-    label: "WTI quotes"
-    description: "Daily WTI quotes with a price. Denominator for WTI review share."
-    type: simple
-    filter: "{{ Dimension('commodity_quote__commodity') }} = 'wti_crude'"
-    type_params:
-      measure: quote_count
-  - name: wti_quotes_needing_review
-    label: "WTI quotes needing review"
-    description: "WTI quotes at or above the review threshold (70). An illustrative monitoring flag, not a trading signal."
-    type: simple
-    type_params:
-      measure: wti_review_count
+    expr: brent - wti
+    input_metrics:
+      - name: brent_average_price
+        alias: brent
+      - name: wti_average_price
+        alias: wti
   - name: wti_review_share
     label: "WTI review share"
     description: "WTI quotes needing review divided by WTI quotes."
     type: ratio
-    type_params:
-      numerator: wti_quotes_needing_review
-      denominator: wti_quotes
+    numerator: wti_quotes_needing_review
+    denominator: wti_quotes
   - name: wti_average_price_vs_prior_year
     label: "WTI average price, change vs prior year"
     description: "WTI average price minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: wti_average_price
-          alias: current_period
-        - name: wti_average_price
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: wti_average_price
+        alias: current_period
+      - name: wti_average_price
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: monthly_crude_prices
@@ -266,6 +246,8 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'month')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_energy__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `commodity_quote__commodity`, `commodity_quote__commodity_group`. `metric_time` is the shared time axis, backed by `quote_date`.
@@ -300,7 +282,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_energy_commodity_quotes`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_energy_commodity_quotes`.
 
 4. Query a metric in development:
 
@@ -403,7 +385,8 @@ You reshaped a wide price table into one row per day and commodity, then layered
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Studio started before your credential was saved | **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_energy_commodity_quotes` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_energy_commodity_quotes` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_energy__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `quote_date` is null for those rows, or the time spine doesn't cover the dates | Check the `quote_date` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |

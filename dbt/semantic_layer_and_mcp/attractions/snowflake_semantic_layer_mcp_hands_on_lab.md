@@ -107,15 +107,77 @@ version: 2
 models:
   - name: sem_attractions_passenger_months
     description: "One row per month of UK air passenger counts. Semantic Layer input built from fct_attractions_observations."
+    semantic_model:
+      enabled: true
+      name: passenger_months
+      description: "Monthly UK air passenger counts synced by Fivetran. Counts are passengers, not distinct travellers or ticket sales."
+      agg_time_dimension: travel_month
     columns:
       - name: month_id
+        entity:
+          type: primary
+          name: passenger_month
         data_tests: [unique, not_null]
       - name: travel_month
         description: "First day of the travel month. Rows without a parseable month are excluded from time-based metrics."
+        granularity: month
+        dimension:
+          type: time
         data_tests:
           - not_null:
               config:
                 severity: warn
+      - name: season
+        description: "Meteorological season of the travel month (Winter = Dec-Feb)."
+        dimension:
+          type: categorical
+      - name: requires_review
+        description: "True for busy months: passengers at or above the review threshold (7,000,000)."
+        dimension:
+          type: categorical
+    metrics:
+      - name: months
+        label: "Months"
+        description: "Number of months in the data, with or without a passenger count."
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: reported_months
+        label: "Reported months"
+        description: "Months that have a passenger count. Denominator for busy-month share."
+        type: simple
+        agg: count
+        expr: passengers
+      - name: total_passengers
+        label: "Total passengers"
+        description: "Sum of monthly passenger counts. At a yearly grain this is the annual total."
+        type: simple
+        agg: sum
+        expr: passengers
+      - name: average_monthly_passengers
+        label: "Average monthly passengers"
+        description: "Unweighted average of monthly passenger counts. Not an annual total."
+        type: simple
+        agg: average
+        expr: passengers
+      - name: busiest_month_passengers
+        label: "Busiest month passengers"
+        description: "Highest monthly passenger count in the period."
+        type: simple
+        agg: max
+        expr: passengers
+      - name: weekend_days
+        label: "Weekend days"
+        description: "Number of weekend days in the months selected, from the source calendar."
+        type: simple
+        agg: sum
+        expr: weekend_days
+      - name: busy_months
+        label: "Busy months"
+        description: "Months with passengers at or above the review threshold (7,000,000). An illustrative capacity flag."
+        type: simple
+        agg: sum
+        expr: "case when requires_review then 1 else 0 end"
   - name: metricflow_time_spine
     description: "One row per calendar day, used by the Semantic Layer."
     time_spine:
@@ -124,112 +186,24 @@ models:
       - name: date_day
         granularity: day
 
-semantic_models:
-  - name: passenger_months
-    description: "Monthly UK air passenger counts synced by Fivetran. Counts are passengers, not distinct travellers or ticket sales."
-    model: ref('sem_attractions_passenger_months')
-    defaults:
-      agg_time_dimension: travel_month
-    entities:
-      - name: passenger_month
-        type: primary
-        expr: month_id
-    dimensions:
-      - name: travel_month
-        type: time
-        type_params:
-          time_granularity: month
-      - name: season
-        type: categorical
-        description: "Meteorological season of the travel month (Winter = Dec-Feb)."
-      - name: requires_review
-        type: categorical
-        description: "True for busy months: passengers at or above the review threshold (7,000,000)."
-    measures:
-      - name: month_count
-        agg: sum
-        expr: "1"
-      - name: reported_month_count
-        agg: count
-        expr: passengers
-      - name: passengers_sum
-        agg: sum
-        expr: passengers
-      - name: passengers_avg
-        agg: average
-        expr: passengers
-      - name: passengers_max
-        agg: max
-        expr: passengers
-      - name: weekend_days_sum
-        agg: sum
-        expr: weekend_days
-      - name: busy_month_count
-        agg: sum
-        expr: "case when requires_review then 1 else 0 end"
-
 metrics:
-  - name: months
-    label: "Months"
-    description: "Number of months in the data, with or without a passenger count."
-    type: simple
-    type_params:
-      measure: month_count
-  - name: reported_months
-    label: "Reported months"
-    description: "Months that have a passenger count. Denominator for busy-month share."
-    type: simple
-    type_params:
-      measure: reported_month_count
-  - name: total_passengers
-    label: "Total passengers"
-    description: "Sum of monthly passenger counts. At a yearly grain this is the annual total."
-    type: simple
-    type_params:
-      measure: passengers_sum
-  - name: average_monthly_passengers
-    label: "Average monthly passengers"
-    description: "Unweighted average of monthly passenger counts. Not an annual total."
-    type: simple
-    type_params:
-      measure: passengers_avg
-  - name: busiest_month_passengers
-    label: "Busiest month passengers"
-    description: "Highest monthly passenger count in the period."
-    type: simple
-    type_params:
-      measure: passengers_max
-  - name: weekend_days
-    label: "Weekend days"
-    description: "Number of weekend days in the months selected, from the source calendar."
-    type: simple
-    type_params:
-      measure: weekend_days_sum
-  - name: busy_months
-    label: "Busy months"
-    description: "Months with passengers at or above the review threshold (7,000,000). An illustrative capacity flag."
-    type: simple
-    type_params:
-      measure: busy_month_count
   - name: busy_month_share
     label: "Busy-month share"
     description: "Busy months divided by reported months."
     type: ratio
-    type_params:
-      numerator: busy_months
-      denominator: reported_months
+    numerator: busy_months
+    denominator: reported_months
   - name: total_passengers_vs_prior_year
     label: "Total passengers, change vs prior year"
     description: "Total passengers minus the same metric one year earlier. Use with a monthly or yearly time grain."
     type: derived
-    type_params:
-      expr: current_period - prior_year
-      metrics:
-        - name: total_passengers
-          alias: current_period
-        - name: total_passengers
-          offset_window: 1 year
-          alias: prior_year
+    expr: current_period - prior_year
+    input_metrics:
+      - name: total_passengers
+        alias: current_period
+      - name: total_passengers
+        offset_window: 1 year
+        alias: prior_year
 
 saved_queries:
   - name: yearly_passenger_demand
@@ -240,6 +214,8 @@ saved_queries:
         - "TimeDimension('metric_time', 'year')"
         - "Dimension('passenger_month__season')"
 ```
+
+> **Save with a `.yml` extension, not `.sql`:** Notice this file ends in `semantic.yml` (`models/marts/_attractions__semantic.yml`). Saving YAML inside a `.sql` file causes `dbt sl validate` to falsely report `Success` with `"No semantic nodes were selected"` and zero metrics.
 
 Notes on the definitions:
 - Dimensions are referenced through their entity: `passenger_month__season`, `passenger_month__requires_review`. `metric_time` is the shared time axis, backed by `travel_month`.
@@ -274,7 +250,7 @@ dbt sl validate
 dbt sl list metrics
 ```
 
-Fix any errors. The usual cause is a measure or dimension `expr` that doesn't match a column in `sem_attractions_passenger_months`.
+Fix any errors. The usual cause is a metric `expr` or column name that doesn't match a column in `sem_attractions_passenger_months`.
 
 4. Query a metric in development:
 
@@ -377,7 +353,8 @@ You layered governed metrics onto your tested marts: a semantic model, simple, r
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Studio stays **Disconnected** | Studio started before your credential was saved | **⋯ → Restart Studio** |
-| `dbt sl validate` says a column doesn't exist | A measure or dimension `expr` doesn't match `sem_attractions_passenger_months` | Compare the YAML with the model's column names |
+| `dbt sl validate` says a column doesn't exist | A metric `expr` or column name doesn't match `sem_attractions_passenger_months` | Compare the YAML with the model's column names |
+| `dbt sl validate` says `No semantic nodes were selected` | The semantic file was saved with `.sql` instead of `.yml` | Rename it to `models/marts/_attractions__semantic.yml` and re-run `dbt sl validate` |
 | Time-based questions return nothing | `travel_month` is null for those rows, or the time spine doesn't cover the dates | Check the `travel_month` warning count; ask the instructor about the date format |
 | Production run fails at **Clone** | Your commit isn't on `lab-work` | Commit and sync on `lab-work`, then rerun |
 | Production run fails with **Failed to generate profile** | Production credential problem | Ask the instructor; don't edit the credential |
